@@ -37,6 +37,7 @@ All notable changes to YiimPool are documented here.
 
 ### New
 
+- **MOTD redesign (Ubuntu and Debian)** — One self-contained MOTD for both: banner with version, OS and host; system panel with memory/disk bars; pool panel with nginx, PHP-FPM, memcached, MariaDB, stratum port count and the main/loop2/blocks/debug screens; pending updates and reboot; command reference. No longer needs `landscape-common`, `update-notifier-common` or `update-motd`, which Debian does not ship (the MOTD step aborted Debian installs). Screen status checks the real screen session instead of any process containing "main". `motd` no longer writes `/etc/motd`, which made pam_motd print the page twice.
 - **CI** (`.github/workflows/ci.yml`) — ShellCheck, plus a stratum build, full migration run and Berkeley DB 4.8 build on Ubuntu 22.04/24.04/26.04 and Debian 12/13, on every PR and weekly against the latest yiimp (`tests/build_stratum_test.sh`).
 
 ---
