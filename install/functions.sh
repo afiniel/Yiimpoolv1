@@ -535,6 +535,65 @@ apt_install_available() {
 	return 0
 }
 
+# Extra C flags for old C code (Berkeley DB, coin daemons) on new compilers:
+# GCC 14 made implicit declarations errors, which breaks configure checks.
+legacy_cflags() {
+	local v
+	v=$(gcc -dumpversion 2>/dev/null | cut -d. -f1)
+	if [ "${v:-0}" -ge 14 ]; then
+		echo "-std=gnu17 -fpermissive"
+	else
+		echo "-std=gnu17"
+	fi
+}
+
+#########################################################
+# DaemonBuilder dependency builds (used by daemon_builder/berkeley.sh)
+# Callers set DB_PREFIX, BUILD_TMP and LEGACY_CFLAGS.
+#########################################################
+
+# fetch_verified <url> <sha256|"">: download over HTTPS and check the checksum.
+fetch_verified() {
+	local url="$1" sum="$2" file
+	file=$(basename "$url")
+	hide_output sudo curl -fsSL --retry 3 -o "$file" "$url"
+	if [ -n "$sum" ] && ! echo "${sum}  ${file}" | sha256sum -c --status; then
+		print_error "Checksum mismatch for ${file}; refusing to build it."
+		sudo rm -f "$file"
+		exit 1
+	fi
+}
+
+# build_bdb <version> <url> <sha256> <install dir name>
+build_bdb() {
+	local ver="$1" url="$2" sum="$3" dest="$4"
+	local file src h
+	file=$(basename "$url")
+	src="${file%.tar.gz}"
+	print_header "Berkeley DB ${ver}"
+	if [ -f "$DB_PREFIX/berkeley/$dest/lib/libdb_cxx.a" ]; then
+		print_info "Already installed in $DB_PREFIX/berkeley/$dest"
+		return 0
+	fi
+	cd "$BUILD_TMP" || exit 1
+	fetch_verified "$url" "$sum"
+	hide_output sudo tar -xzf "$file"
+	# GCC defines __atomic_compare_exchange as a builtin; rename BDB's own.
+	for h in "$src/dbinc/atomic.h" "$src/src/dbinc/atomic.h"; do
+		if [ -f "$h" ] && [ "$ver" != "18.1" ]; then
+			sudo sed -i 's/__atomic_compare_exchange/__atomic_compare_exchange_db/g' "$h"
+		fi
+	done
+	cd "$src/build_unix" || exit 1
+	hide_output sudo env CFLAGS="$LEGACY_CFLAGS" ../dist/configure --enable-cxx --disable-shared --with-pic \
+		--prefix="$DB_PREFIX/berkeley/$dest"
+	hide_output sudo make -j"$(nproc)"
+	hide_output sudo make install
+	cd "$BUILD_TMP" || exit 1
+	sudo rm -rf "$file" "$src"
+	print_success "Berkeley DB ${ver} installed in $DB_PREFIX/berkeley/$dest"
+}
+
 # Yiimpool functions
 
 #########################################################

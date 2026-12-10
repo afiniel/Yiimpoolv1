@@ -17,6 +17,10 @@ All notable changes to YiimPool are documented here.
 - **502 after install (issue #51)** — Unversioned `php-memcache`, `php-imagick` and `php-gettext` pulled in the newest PHP next to PHP 8.1. Only versioned `php${PHP_VERSION}-*` modules are installed now, and the NGINX FastCGI socket is set to the installed PHP version.
 - **Retired packages aborted installs** — Optional packages (`ntpdate`, `php-gettext`, `pollinate`, `libmysqlclient-dev`, …) go through `apt_install_available`, which skips ones the OS no longer ships with a warning.
 - **Hard-coded `/home/crypto-data` paths** in `stratum.sh`, `remote_stratum.sh`, `start.sh`, `server_cleanup.sh` and the upgrade functions now use `$STORAGE_ROOT`.
+- **DaemonBuilder could not find its Berkeley DB / OpenSSL builds** — `berkeley.sh` installed them in `$STORAGE_ROOT/berkeley` and `$STORAGE_ROOT/openssl`, but coin builds look in `$STORAGE_ROOT/daemon_builder/berkeley/{db4,db5,db5.3,db6.2}` and `$STORAGE_ROOT/daemon_builder/openssl`. They are now installed where DaemonBuilder looks, and existing installs get symlinks from the old locations.
+- **DaemonBuilder "could not find directory containing wallet files" (issue #42)** — Precompiled archives (zip especially) lose the executable bit. ELF binaries are now made executable before the wallet search, and the wallet directory is the folder of the first daemon binary.
+- **Berkeley DB failed on GCC 14+** (Debian 13, Ubuntu 26.04: "Unable to find a mutex implementation"). Built with `-std=gnu17 -fpermissive` there (`legacy_cflags`).
+- **Error messages were swallowed** — Scripts with an `ERR` trap redefined `print_error`, so every `print_error "message"` in them printed only "An error occurred in line …". The trap handler is now `on_install_error`.
 - `ver.sh` reported v2.7.5 while the release was v2.7.6.
 - `install/functions.sh` failed when sourced before `/etc/yiimpoolversion.conf` existed.
 - ShellCheck errors: unquoted `$@` in `hide_output`, misplaced shebang in `ubuntu/blocknotify.sh`, missing shebang in `upgrade_warning.sh`.
@@ -26,11 +30,14 @@ All notable changes to YiimPool are documented here.
 - **Supported OS** — Ubuntu 22.04 / 24.04 / 26.04 LTS and Debian 12 / 13. Ubuntu 23.04, 25.04 and Debian 11 are end-of-life and now refused at pre-flight. OS detection uses `/etc/os-release` through one `detect_distro` helper; `is_ubuntu` / `is_debian` replace the version lists repeated across scripts.
 - **MariaDB repo line** is generated from the OS codename (`mariadb_repo_line`); 23.04 had pointed at the 23.10 codename.
 - **PHP repository** — One `add_php_repository` helper (packages.sury.org) for Ubuntu and Debian; the PHP version is the `PHP_VERSION` variable (default 8.1).
+- **DaemonBuilder downloads** — Berkeley DB 4.8/5.1/5.3/6.2/18.1 come from download.oracle.com over HTTPS with SHA-256 checks (`fetch_verified`, `build_bdb`); OpenSSL no longer uses `--no-check-certificate` and installs with `install_sw`. Steps already done are skipped on re-run.
+- **DaemonBuilder packages** — Qt/GUI and documentation packages removed (coins are built `--without-gui`); `libreadline6-dev` → `libreadline-dev`; retired packages are skipped instead of aborting.
+- `daemon_builder/conf/daemonbuilder.sh` uses `$STORAGE_ROOT` instead of `/home/crypto-data`.
 - **Removed** the unused copy of `upgrade_stratum()` from `install/functions.sh` (the upgrade uses `yiimp_upgrade/utils/functions.sh`).
 
 ### New
 
-- **CI** (`.github/workflows/ci.yml`) — ShellCheck, plus a stratum build and full migration run on Ubuntu 22.04/24.04/26.04 and Debian 12/13, on every PR and weekly against the latest yiimp (`tests/build_stratum_test.sh`).
+- **CI** (`.github/workflows/ci.yml`) — ShellCheck, plus a stratum build, full migration run and Berkeley DB 4.8 build on Ubuntu 22.04/24.04/26.04 and Debian 12/13, on every PR and weekly against the latest yiimp (`tests/build_stratum_test.sh`).
 
 ---
 

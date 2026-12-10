@@ -20,7 +20,7 @@ jobs:
           git ls-files '*.sh' | xargs shellcheck -S error
 
   build:
-    name: stratum + SQL on ${{ matrix.image }}
+    name: build on ${{ matrix.image }}
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     strategy:
@@ -35,3 +35,7 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: tests/build_stratum_test.sh
+      - name: Build Berkeley DB 4.8 (DaemonBuilder)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: tests/build_bdb_test.sh

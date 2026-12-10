@@ -13,12 +13,12 @@ source $HOME/Yiimpoolv1/yiimp_single/.wireguard.install.cnf
 
 set -eu -o pipefail
 
-function print_error {
+function on_install_error {
   read line file <<<$(caller)
   echo "An error occurred in line $line of file $file:" >&2
   sed "${line}q;d" "$file" >&2
 }
-trap print_error ERR
+trap on_install_error ERR
 term_art
 
 print_header "YiiMP Web Configuration"

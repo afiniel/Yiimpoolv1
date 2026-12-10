@@ -14,14 +14,14 @@ source "$STORAGE_ROOT/yiimp/.yiimp.conf"
 set -eu -o pipefail
 
 # Function to print error messages
-print_error() {
+on_install_error() {
     local line file
     read -r line file <<< "$(caller)"
     echo "Error in line $line of file $file:" >&2
     sed "${line}q;d" "$file" >&2
 }
 
-trap print_error ERR
+trap on_install_error ERR
 
 # Display banner
 term_art

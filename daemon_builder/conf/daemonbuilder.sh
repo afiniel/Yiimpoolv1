@@ -8,7 +8,7 @@ source /etc/yiimpoolversion.conf
 source $STORAGE_ROOT/yiimp/.yiimp.conf
 
 path_stratum=$STORAGE_ROOT/yiimp/site/stratum
-absolutepath=/home/crypto-data
+absolutepath=$STORAGE_ROOT
 
 installtoserver=daemon_builder
 daemonname=daemonbuilder
