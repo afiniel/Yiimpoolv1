@@ -89,7 +89,7 @@ sudo ln -sf $STORAGE_ROOT/yiimp/site/web /var/www/${DomainName}/html
 
 print_status "Restarting services..."
 restart_service nginx
-restart_service php8.1-fpm
+restart_service php${PHP_VERSION}-fpm
 
 print_success "NGINX configuration completed successfully"
 

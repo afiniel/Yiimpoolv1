@@ -61,7 +61,7 @@ if [ ! -d $STORAGE_ROOT/yiimp/yiimp_setup ]; then
     sudo touch $STORAGE_ROOT/yiimp/yiimp_setup/log/installer.log
 fi
 
-sudo chmod 755 /home/crypto-data/
+sudo chmod 755 "$STORAGE_ROOT/"
 
 print_header "WireGuard and network mode"
 source menu.sh

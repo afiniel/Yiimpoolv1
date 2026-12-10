@@ -17,12 +17,12 @@ print_status "Installing cron screens to crontab"
 
 (
     crontab -l 2>/dev/null
-    echo "@reboot sleep 20 && /home/crypto-data/yiimp/starts/screens.start.sh"
+    echo "@reboot sleep 20 && $STORAGE_ROOT/yiimp/starts/screens.start.sh"
 ) | crontab -
 if [[ ("$CoinPort" == "no") ]]; then
     (
         crontab -l 2>/dev/null
-        echo "@reboot sleep 20 && /home/crypto-data/yiimp/starts/stratum.start.sh"
+        echo "@reboot sleep 20 && $STORAGE_ROOT/yiimp/starts/stratum.start.sh"
     ) | crontab -
 fi
 

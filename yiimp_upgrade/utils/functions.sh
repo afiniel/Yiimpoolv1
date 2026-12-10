@@ -15,9 +15,10 @@ RED='\033[0;31m'
 BLUE='\033[1;34m'
 NC='\033[0m'
 
-STRATUM_DIR="/home/crypto-data/yiimp/site/stratum"
-STRATUM_CONF="/home/crypto-data/yiimp/site/stratum/config"
-SITE_DIR="/home/crypto-data/yiimp/site"
+STORAGE_ROOT="${STORAGE_ROOT:-/home/crypto-data}"
+SITE_DIR="$STORAGE_ROOT/yiimp/site"
+STRATUM_DIR="$SITE_DIR/stratum"
+STRATUM_CONF="$STRATUM_DIR/config"
 BACKUP_DIR="$HOME/yiimpool_backups"
 
 # Query the GitHub API and return the latest YiimPool release tag.
@@ -60,7 +61,7 @@ log_message() {
 }
 
 check_services() {
-    local services=("nginx" "mysql" "php8.1-fpm")
+    local services=("nginx" "mysql" "php${PHP_VERSION}-fpm")
     local all_running=true
     
     for service in "${services[@]}"; do
@@ -168,55 +169,10 @@ upgrade_stratum() {
         return 1
     fi
     
-    log_message "$GREEN" "Setting gcc/g++ to version 10..."
-    hide_output sudo update-alternatives --set gcc /usr/bin/gcc-9
-    hide_output sudo update-alternatives --set g++ /usr/bin/g++-9
-
-    cd $YIIMP_DIR/stratum || {
-        log_message "$RED" "Failed to change to stratum directory. Exiting..."
-        return 1
-    }
-
-    sudo git submodule init
-    sudo git submodule update
-
     log_message "$GREEN" "Building stratum components..."
-
-    if ! sudo make -C algos; then
-        log_message "$RED" "Failed to build algos. Please check the build output above for errors."
-        return 1
-    fi
-    log_message "$GREEN" "algos built successfully!"
-
-    if ! sudo make -C sha3; then
-        log_message "$RED" "Failed to build sha3. Please check the build output above for errors."
-        return 1
-    fi
-    log_message "$GREEN" "sha3 built successfully!"
-
-    if ! sudo make -C iniparser; then
-        log_message "$RED" "Failed to build iniparser. Please check the build output above for errors."
-        return 1
-    fi
-    log_message "$GREEN" "iniparser built successfully!"
-
-    cd secp256k1 || {
-        log_message "$RED" "Failed to change to secp256k1 directory. Exiting..."
-        return 1
-    }
-
-    sudo chmod +x autogen.sh
-    hide_output sudo ./autogen.sh
-    hide_output sudo ./configure --enable-experimental --enable-module-ecdh --with-bignum=no --enable-endomorphism
-    hide_output sudo make
-
-    cd $YIIMP_DIR/stratum || {
-        log_message "$RED" "Failed to return to stratum directory. Exiting..."
-        return 1
-    }
-
-    if ! sudo make buildonly; then
-        log_message "$RED" "Failed to build stratum. Please check the build output above for errors."
+    install_stratum_build_deps
+    if ! build_stratum "$YIIMP_DIR/stratum"; then
+        log_message "$RED" "Failed to build stratum. See ${STRATUM_BUILD_LOG} for the full build output."
         return 1
     fi
     log_message "$GREEN" "stratum built successfully!"
@@ -255,8 +211,15 @@ upgrade_stratum() {
         return 1
     fi
 
-    cd $YIIMP_DIR/web/yaamp/core/functions/
-    sudo cp -r yaamp.php $SITE_DIR/web/yaamp/core/functions
+    sudo cp "$YIIMP_DIR/web/yaamp/core/functions/yaamp.php" "$SITE_DIR/web/yaamp/core/functions/"
+
+    # New stratum builds can add algos: bring the database up to date on the
+    # server that hosts it (a remote stratum server has no local database).
+    if [ -n "${DBRootPassword:-}" ] && [ -n "${YiiMPDBName:-}" ] && systemctl is-active --quiet mariadb 2>/dev/null; then
+        log_message "$YELLOW" "Applying new YiiMP database migrations..."
+        apply_yiimp_migrations "$YIIMP_DIR/sql" "$YiiMPDBName" "$DBRootPassword" upgrade || \
+            log_message "$RED" "Some database migrations failed; check MariaDB logs."
+    fi
 
     log_message "$GREEN" "Stratum upgrade completed successfully!"
     return 0
@@ -284,7 +247,7 @@ restore_from_backup() {
     
     log_message "$YELLOW" "Restoring from backup: $backup_file"
     
-    sudo systemctl stop nginx php8.1-fpm
+    sudo systemctl stop nginx php${PHP_VERSION}-fpm
     
     cd "$BACKUP_DIR"
     sudo tar -xzf "$backup_file"
@@ -303,7 +266,7 @@ restore_from_backup() {
     
     sudo rm -rf "$backup_dir"
     
-    sudo systemctl start nginx php8.1-fpm
+    sudo systemctl start nginx php${PHP_VERSION}-fpm
     
     log_message "$GREEN" "Restore completed"
     return 0

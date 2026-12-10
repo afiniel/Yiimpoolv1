@@ -13,37 +13,12 @@ print_header "Pre-flight checks"
 print_info "Verifying OS version, memory, swap, and CPU architecture"
 
 # Identify OS
-if [[ -f /etc/lsb-release ]]; then
-
-    UBUNTU_DESCRIPTION=$(lsb_release -rs)
-    if [[ "${UBUNTU_DESCRIPTION}" == "26.04" ]]; then
-        DISTRO=26
-    elif [[ "${UBUNTU_DESCRIPTION}" == "25.04" ]]; then
-        DISTRO=25
-    elif [[ "${UBUNTU_DESCRIPTION}" == "24.04" ]]; then
-        DISTRO=24
-    elif [[ "${UBUNTU_DESCRIPTION}" == "23.04" ]]; then
-        DISTRO=23
-    elif [[ "${UBUNTU_DESCRIPTION}" == "22.04" ]]; then
-        DISTRO=22
-    else
-        print_error "Unsupported Ubuntu release (need 22.04, 23.04, 24.04, 25.04, or 26.04). Debian 11/12/13 is supported."
-        exit 1
-    fi
-else
-
-    DEBIAN_DESCRIPTION=$(cat /etc/debian_version | cut -d. -f1)
-    if [[ "${DEBIAN_DESCRIPTION}" == "13" ]]; then
-        DISTRO=13
-    elif [[ "${DEBIAN_DESCRIPTION}" == "12" ]]; then
-        DISTRO=12
-    elif [[ "${DEBIAN_DESCRIPTION}" == "11" ]]; then
-        DISTRO=11
-    else
-        print_error "Unsupported Debian release (need 11, 12, or 13)."
-        exit 1
-    fi
+if ! detect_distro; then
+    print_error "Unsupported operating system: $(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-unknown}")"
+    print_error "YiimPool supports ${SUPPORTED_OS_TEXT}."
+    exit 1
 fi
+print_info "Detected ${DISTRO_NAME}"
 
 # Set permissions
 sudo chmod g-w /etc /etc/default /usr

@@ -107,7 +107,7 @@ sudo chmod -R 755 /var/www/${DomainName}
 
 print_status "Restarting services..."
 restart_service nginx
-restart_service php8.1-fpm
+restart_service php${PHP_VERSION}-fpm
 
 print_success "NGINX subdomain configuration completed successfully"
 

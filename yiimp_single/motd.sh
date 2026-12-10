@@ -14,7 +14,7 @@ print_status "Installing required MOTD packages"
 hide_output sudo apt install -y lsb-release update-motd landscape-common update-notifier-common
 
 print_status "Configuring MOTD for your system"
-if [[ $DISTRO = "22" || $DISTRO = "23" || $DISTRO = "24" || $DISTRO = "25" || $DISTRO = "26" ]]; then
+if is_ubuntu; then
     print_info "Setting up MOTD for Ubuntu"
     cd $HOME/Yiimpoolv1/yiimp_single/ubuntu/etc/update-motd.d
     sudo rm -f /etc/update-motd.d/00-header /etc/update-motd.d/10-sysinfo /etc/update-motd.d/90-footer
@@ -33,7 +33,7 @@ if [[ $DISTRO = "22" || $DISTRO = "23" || $DISTRO = "24" || $DISTRO = "25" || $D
     done
     print_success "Ubuntu MOTD configuration completed"
 
-elif [[ $DISTRO = "11" || $DISTRO = "12" || $DISTRO = "13" ]]; then
+elif is_debian; then
     print_info "Setting up MOTD for Debian"
     cd $HOME/Yiimpoolv1/yiimp_single/debian/etc/update-motd.d
     sudo rm -f /etc/update-motd.d/00-header /etc/update-motd.d/10-sysinfo /etc/update-motd.d/90-footer

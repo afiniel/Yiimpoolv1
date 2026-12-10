@@ -48,21 +48,19 @@ A clean domain or subdomain pointed to your server's IP address is required befo
 ### Ubuntu
 | Version | Status |
 |---------|--------|
-| Ubuntu 26.04 | ✅ Supported (Not full tested)|
-| Ubuntu 25.04 | ✅ Supported |
-| Ubuntu 24.04 LTS | ✅ Supported |
-| Ubuntu 23.04 | ✅ Supported |
-| Ubuntu 22.04 LTS | ✅ Supported |
-
+| Ubuntu 26.04 LTS (Resolute) | ✅ Supported |
+| Ubuntu 24.04 LTS (Noble) | ✅ Supported |
+| Ubuntu 22.04 LTS (Jammy) | ✅ Supported |
 
 ### Debian
 | Version | Status |
 |---------|--------|
 | Debian 13 (Trixie) | ✅ Supported |
 | Debian 12 (Bookworm) | ✅ Supported |
-| Debian 11 (Bullseye) | ✅ Supported |
 
-> **Note:** Ubuntu 20.04 standard support ended April 2025 and is now ESM-only. Ubuntu 16.04 and 18.04 are fully end-of-life. These versions are no longer supported. Raspberry Pi OS is not supported.
+Every supported release is built and tested by CI (stratum compile and full YiiMP database migration) on each change and weekly against the latest upstream yiimp.
+
+> **Note:** End-of-life releases are refused by the installer: Ubuntu 25.04, 23.04, 20.04 and older, and Debian 11 and older. They no longer receive MariaDB, PHP or NGINX repository builds. Raspberry Pi OS is not supported.
 
 ---
 

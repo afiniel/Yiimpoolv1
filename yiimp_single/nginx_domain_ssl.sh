@@ -106,7 +106,7 @@ server {
 
 	print_status "Restarting services..."
 	restart_service nginx >/dev/null 2>&1
-	restart_service php8.1-fpm >/dev/null 2>&1
+	restart_service php${PHP_VERSION}-fpm >/dev/null 2>&1
 
 	print_success "SSL configuration completed successfully"
 	
