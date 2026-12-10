@@ -22,4 +22,4 @@ sudo chown -R www-data:www-data $STORAGE_ROOT/yiimp/site/log
 # Delete me no longer needed after it runs the first time
 
 sudo rm -r $STORAGE_ROOT/yiimp/first_boot.sh
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

@@ -223,4 +223,4 @@ print_success "services started"
 # restart_service nginx
 
 set +eu +o pipefail
-cd "$HOME/Yiimpoolv1/yiimp_single"
+cd "$HOME/Yiimpoolv1/yiimp_single" || exit 1

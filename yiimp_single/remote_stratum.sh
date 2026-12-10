@@ -50,11 +50,11 @@ fi
 
 print_header "File Structure Setup"
 print_status "Creating stratum directory structure"
-cd $STORAGE_ROOT/yiimp/yiimp_setup/yiimp/stratum
+cd $STORAGE_ROOT/yiimp/yiimp_setup/yiimp/stratum || exit 1
 sudo cp -a config.sample/. $STORAGE_ROOT/yiimp/site/stratum/config
 sudo cp -r stratum run.sh $STORAGE_ROOT/yiimp/site/stratum
 
-cd $STORAGE_ROOT/yiimp/yiimp_setup/yiimp
+cd $STORAGE_ROOT/yiimp/yiimp_setup/yiimp || exit 1
 sudo cp blocknotify/blocknotify $STORAGE_ROOT/yiimp/site/stratum
 sudo cp blocknotify/blocknotify /usr/bin
 
@@ -66,7 +66,7 @@ source /etc/yiimpool.conf
 source $STORAGE_ROOT/yiimp/.yiimp.conf
 ulimit -n 10240
 ulimit -u 10240
-cd "$STORAGE_ROOT/yiimp/site/stratum"
+cd "$STORAGE_ROOT/yiimp/site/stratum" || exit 1
 while true; do
   ./stratum config/$1
   sleep 2
@@ -87,8 +87,7 @@ sudo chmod +x "$STORAGE_ROOT/yiimp/site/stratum/run.sh"
 
 print_header "Stratum Database Configuration"
 print_status "Updating stratum configuration with database credentials"
-cd "$STORAGE_ROOT/yiimp/site/stratum/config"
-
+cd "$STORAGE_ROOT/yiimp/site/stratum/config" || exit 1
 sudo sed -i "s/password = tu8tu5/password = $BlocknotifyPassword/g" *.conf
 sudo sed -i "s/server = yaamp.com/server = $StratumURL/g" *.conf
 if [[ ("$wireguard" == "true") ]]; then

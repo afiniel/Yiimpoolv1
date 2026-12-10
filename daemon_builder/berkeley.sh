@@ -113,7 +113,7 @@ print_success "Blocknotify script configured successfully"
 
 print_header "DaemonBuilder Installation"
 print_status "Setting up DaemonBuilder..."
-cd $HOME/Yiimpoolv1/daemon_builder
+cd $HOME/Yiimpoolv1/daemon_builder || exit 1
 sudo mkdir -p conf
 sudo cp -r $HOME/Yiimpoolv1/daemon_builder/utils/* $STORAGE_ROOT/daemon_builder
 sudo cp -r $HOME/Yiimpoolv1/daemon_builder/conf/daemonbuilder.sh /etc/
@@ -126,7 +126,7 @@ echo '#!/usr/bin/env bash
 source /etc/yiimpooldonate.conf
 source /etc/yiimpool.conf
 source /etc/functions.sh
-cd $STORAGE_ROOT/daemon_builder
+cd $STORAGE_ROOT/daemon_builder || exit 1
 bash start.sh
 cd ~' | sudo -E tee /usr/bin/daemonbuilder >/dev/null 2>&1
 sudo chmod +x /usr/bin/daemonbuilder
@@ -161,4 +161,4 @@ print_success "Berkeley DB and components installation completed successfully"
 
 print_divider
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

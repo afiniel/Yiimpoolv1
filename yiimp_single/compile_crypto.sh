@@ -22,8 +22,8 @@ echo
 echo -e "$YELLOW Install DaemonBuilder Requirements${NC}"
 echo
 
-cd $HOME/Yiimpoolv1/daemon_builder
+cd $HOME/Yiimpoolv1/daemon_builder || exit 1
 source start.sh
 
 set +eu +o pipefail
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

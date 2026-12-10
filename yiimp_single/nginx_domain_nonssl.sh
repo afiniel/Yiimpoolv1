@@ -105,4 +105,4 @@ print_divider
 # Reset error handling
 set +eu +o pipefail
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

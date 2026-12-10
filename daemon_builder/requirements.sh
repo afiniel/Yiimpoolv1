@@ -25,7 +25,7 @@ term_art
 print_header "DaemonBuilder Requirements Setup"
 
 print_status "Setting up DaemonBuilder utilities..."
-cd $HOME/Yiimpoolv1/daemon_builder
+cd $HOME/Yiimpoolv1/daemon_builder || exit 1
 hide_output sudo cp -r $HOME/Yiimpoolv1/daemon_builder/utils/screen-scrypt-daemonbuilder.sh /etc/
 hide_output sudo chmod +x /etc/screen-scrypt-daemonbuilder.sh
 print_success "DaemonBuilder utilities configured"
@@ -127,5 +127,5 @@ print_success "DaemonBuilder requirements installation completed"
 print_divider
 
 set +eu +o pipefail
-cd $HOME/Yiimpoolv1/daemon_builder
+cd $HOME/Yiimpoolv1/daemon_builder || exit 1
 source $HOME/Yiimpoolv1/daemon_builder/berkeley.sh

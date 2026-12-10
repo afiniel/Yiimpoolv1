@@ -33,6 +33,6 @@ The install shows **Step n of N** with elapsed time. The steps are:
 | Coin build tools | Berkeley DB 4.8–18, OpenSSL 1.0.2 and DaemonBuilder |
 | Cleanup | Screens, autostart, MOTD, firewall and SSH hardening |
 
-The full install log is in `~/crypto-data/yiimp/yiimp_setup/log/installer.log` (under your storage root) and the stratum build log in `/var/log/yiimpool/stratum-build.log`.
+The install log is `$STORAGE_ROOT/yiimp/yiimp_setup/log/installer.log` and the stratum build log in `/var/log/yiimpool/stratum-build.log`.
 
 When it finishes, **reboot** and continue with [After installation](After-Installation).

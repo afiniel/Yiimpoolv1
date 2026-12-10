@@ -86,4 +86,4 @@ print_info "Validity: 365 days"
 
 print_success "Self-signed SSL configuration completed successfully"
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

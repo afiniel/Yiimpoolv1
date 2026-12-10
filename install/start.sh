@@ -39,8 +39,7 @@ fi
 
 if [[ "$FIRST_TIME_SETUP" == "1" ]]; then
     clear
-    cd "$HOME/Yiimpoolv1/install"
-    
+    cd "$HOME/Yiimpoolv1/install" || exit 1
     source functions.sh
 
     print_header "First-time YiimPool setup"
@@ -131,7 +130,7 @@ else
 
     print_header "Main menu"
     print_info "Choose Install or Manage & Upgrade options"
-    cd "$HOME/Yiimpoolv1/install"
+    cd "$HOME/Yiimpoolv1/install" || exit 1
     source menu.sh
     cd ~
 fi

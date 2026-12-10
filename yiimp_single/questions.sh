@@ -472,4 +472,4 @@ case $response in
         ;;
 esac
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

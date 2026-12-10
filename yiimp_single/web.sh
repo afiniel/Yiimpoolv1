@@ -31,11 +31,11 @@ fi
 print_header "Web File Structure Setup"
 print_status "Creating directory structure..."
 
-cd $STORAGE_ROOT/yiimp/yiimp_setup/yiimp
+cd $STORAGE_ROOT/yiimp/yiimp_setup/yiimp || exit 1
 sudo cp -r $STORAGE_ROOT/yiimp/yiimp_setup/yiimp/web $STORAGE_ROOT/yiimp/site/
 
 print_status "Installing Yiimp web files..."
-cd $STORAGE_ROOT/yiimp/yiimp_setup/
+cd $STORAGE_ROOT/yiimp/yiimp_setup/ || exit 1
 sudo cp -r $STORAGE_ROOT/yiimp/yiimp_setup/yiimp/bin/. /bin/
 
 print_status "Creating required directories..."
@@ -49,27 +49,27 @@ sudo sed -i "s|ROOTDIR=/data/yiimp|ROOTDIR=${STORAGE_ROOT}/yiimp/site|g" /bin/yi
 print_header "NGINX Configuration"
 if [[ "${UsingSubDomain,,}" == "yes" ]]; then
     print_status "Configuring subdomain setup..."
-    cd $HOME/Yiimpoolv1/yiimp_single
+    cd $HOME/Yiimpoolv1/yiimp_single || exit 1
     source nginx_subdomain_nonssl.sh
     if [[ "${InstallSSL,,}" == "yes" ]]; then
         print_status "Configuring SSL for subdomain..."
-        cd $HOME/Yiimpoolv1/yiimp_single
+        cd $HOME/Yiimpoolv1/yiimp_single || exit 1
         source nginx_subdomain_ssl.sh
     fi
 else
     print_status "Configuring main domain setup..."
-    cd $HOME/Yiimpoolv1/yiimp_single
+    cd $HOME/Yiimpoolv1/yiimp_single || exit 1
     source nginx_domain_nonssl.sh
     if [[ "${InstallSSL,,}" == "yes" ]]; then
         print_status "Configuring SSL for main domain..."
-        cd $HOME/Yiimpoolv1/yiimp_single
+        cd $HOME/Yiimpoolv1/yiimp_single || exit 1
         source nginx_domain_ssl.sh
     fi
 fi
 
 print_header "YiiMP Configuration"
 print_status "Creating configuration files..."
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1
 source yiimp_confs/keys.sh
 source yiimp_confs/yiimpserverconfig.sh
 source yiimp_confs/main.sh
@@ -146,4 +146,4 @@ print_divider
 
 set +eu +o pipefail
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

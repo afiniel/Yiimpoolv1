@@ -117,8 +117,7 @@ print_success "Database configuration file created"
 
 print_header "Database Import"
 print_status "Importing YiiMP default database values..."
-cd "$STORAGE_ROOT/yiimp/yiimp_setup/yiimp/sql"
-
+cd "$STORAGE_ROOT/yiimp/yiimp_setup/yiimp/sql" || exit 1
 print_status "Importing main database dump..."
 print_info "Importing main dump from '2024-03-06-complete_export.sql.gz' into database '${YiiMPDBName}'"
 sudo zcat 2024-03-06-complete_export.sql.gz | sudo mariadb -u root -p"${DBRootPassword}" "${YiiMPDBName}"
@@ -195,4 +194,4 @@ print_warning "Please save these credentials in a secure location:"
 print_divider
 
 set +eu +o pipefail
-cd "$HOME/Yiimpoolv1/yiimp_single"
+cd "$HOME/Yiimpoolv1/yiimp_single" || exit 1

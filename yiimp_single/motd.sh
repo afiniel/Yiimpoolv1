@@ -54,4 +54,4 @@ sudo chmod +x /usr/bin/motd
 
 print_success "MOTD setup completed successfully"
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

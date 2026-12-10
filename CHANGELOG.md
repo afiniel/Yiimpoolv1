@@ -35,6 +35,8 @@ All notable changes to YiimPool are documented here.
 - **DaemonBuilder downloads** — Berkeley DB 4.8/5.1/5.3/6.2/18.1 come from download.oracle.com over HTTPS with SHA-256 checks (`fetch_verified`, `build_bdb`); OpenSSL no longer uses `--no-check-certificate` and installs with `install_sw`. Steps already done are skipped on re-run.
 - **DaemonBuilder packages** — Qt/GUI and documentation packages removed (coins are built `--without-gui`); `libreadline6-dev` → `libreadline-dev`; retired packages are skipped instead of aborting.
 - `daemon_builder/conf/daemonbuilder.sh` uses `$STORAGE_ROOT` instead of `/home/crypto-data`.
+- **Safer scripts** — 45 bare `cd` calls in the install scripts now stop the install if the directory is missing, instead of running the following `sudo make`/`cp`/`rm` in the wrong place.
+- **Removed dead files** — `nginx_domain_nossl.sh` (duplicate of `nginx_domain_nonssl.sh`) and the unused NGINX templates `site.conf`, `site_self_ssl.conf`, `ssl_nginx_default.conf`, `web_default.conf`.
 - **Removed** the unused copy of `upgrade_stratum()` from `install/functions.sh` (the upgrade uses `yiimp_upgrade/utils/functions.sh`).
 
 ### New

@@ -98,4 +98,4 @@ print_success "WireGuard setup completed successfully"
 
 print_divider
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

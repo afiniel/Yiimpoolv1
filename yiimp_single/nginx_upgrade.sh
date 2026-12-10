@@ -16,8 +16,7 @@ source /etc/yiimpool.conf
 source "$STORAGE_ROOT/yiimp/.yiimp.conf"
 source "$HOME/Yiimpoolv1/yiimp_single/.wireguard.install.cnf"
 
-cd $HOME/Yiimpoolv1/yiimp_single
-
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1
 # Ensure the script exits on error and logs errors
 set -eu -o pipefail
 
@@ -94,4 +93,4 @@ print_divider
 
 set +eu +o pipefail
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1
