@@ -274,7 +274,7 @@ A drop-in file `/etc/ssh/sshd_config.d/10-yiimpool.conf` is written so the main 
 
 ---
 
-## What's New (yearly update)
+## What's New in v2.8.0 (yearly update)
 
 - **A fresh install ends with a working pool again** on every supported release: stratum builds with current yiimp (GCC 11+, randomx, libsodium) and the database gets every upstream migration.
 - **61 algorithms out of the box**, including ethash, etchash, firopow, evrprogpow, randomscash, homescrypt, nebhash and meraki. Stratum upgrades now add new algos to existing pools automatically.

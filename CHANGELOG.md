@@ -4,7 +4,7 @@ All notable changes to YiimPool are documented here.
 
 ---
 
-## [Unreleased] — yearly update
+## [v2.8.0] — 2026-12-10 (yearly update)
 
 ### Bug Fixes
 
