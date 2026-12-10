@@ -24,3 +24,7 @@ YiimPool installs a complete [YiiMP](https://github.com/Kudaraidee/yiimp) mining
 - [For contributors](Contributing)
 - [Changelog](https://github.com/afiniel/Yiimpoolv1/blob/master/CHANGELOG.md)
 - Support: [GitHub issues](https://github.com/afiniel/Yiimpoolv1/issues) and [Discord](https://discord.gg/vV3JvN5JFm)
+
+## Support the project
+
+YiimPool is maintained by Afiniel. You can support the work through [GitHub Sponsors](https://github.com/sponsors/afiniel).

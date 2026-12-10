@@ -46,7 +46,7 @@ All notable changes to YiimPool are documented here.
 - **Install progress** — Each install stage shows "Step n of N" with a progress bar and elapsed time (`install_stage`), and is logged to `installer.log`.
 - **Wiki** — Full documentation in `docs/wiki/` (requirements, installation, after install, management, DaemonBuilder, stratum and algorithms, upgrading, multi-server, troubleshooting, contributing), published to the GitHub wiki by `.github/workflows/wiki.yml`.
 - **Usage counters** — `.github/workflows/traffic-stats.yml` stores daily GitHub traffic on a `stats` branch and the README shows all-time installer runs, unique installers, views and unique visitors.
-- **README** — New badges (release, CI, stars, usage), wiki links, updated OS table, What's New and menu paths.
+- **README** — New badges (release, CI, stars, usage, sponsor), a Sponsor section linking to GitHub Sponsors, wiki links, updated OS table, What's New and menu paths.
 - **CI** (`.github/workflows/ci.yml`) — ShellCheck, plus a stratum build, full migration run and Berkeley DB 4.8 build on Ubuntu 22.04/24.04/26.04 and Debian 12/13, on every PR and weekly against the latest yiimp (`tests/build_stratum_test.sh`).
 
 ---

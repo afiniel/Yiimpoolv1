@@ -6,6 +6,7 @@
   <a href="https://discord.gg/vV3JvN5JFm"><img alt="Discord" src="https://img.shields.io/discord/904564600354254898?label=Discord"></a>
   <img alt="GitHub issues" src="https://img.shields.io/github/issues/afiniel/Yiimpoolv1">
   <img alt="Stars" src="https://img.shields.io/github/stars/afiniel/Yiimpoolv1">
+  <a href="https://github.com/sponsors/afiniel"><img alt="Sponsor" src="https://img.shields.io/github/sponsors/afiniel?label=Sponsor&logo=GitHub"></a>
 </p>
 
 <p align="center">
@@ -18,7 +19,8 @@
 <p align="center">
   <a href="https://github.com/afiniel/Yiimpoolv1/wiki"><b>Wiki</b></a> ·
   <a href="CHANGELOG.md"><b>Changelog</b></a> ·
-  <a href="https://discord.gg/vV3JvN5JFm"><b>Discord</b></a>
+  <a href="https://discord.gg/vV3JvN5JFm"><b>Discord</b></a> ·
+  <a href="https://github.com/sponsors/afiniel"><b>Sponsor</b></a>
 </p>
 
 > Usage numbers are all-time totals of installer runs (git clones) and repository views, collected daily from GitHub traffic by the [Usage stats](.github/workflows/traffic-stats.yml) workflow.
@@ -298,6 +300,12 @@ Full details are in the [CHANGELOG](CHANGELOG.md).
 - Join the community on [Discord](https://discord.gg/vV3JvN5JFm)
 
 ---
+
+## Sponsor
+
+YiimPool is built and maintained by [Afiniel](https://github.com/afiniel). If it saves you time, please consider sponsoring the project:
+
+<a href="https://github.com/sponsors/afiniel"><img alt="Sponsor Afiniel on GitHub" src="https://img.shields.io/badge/Sponsor-afiniel-ea4aaa?logo=githubsponsors&style=for-the-badge"></a>
 
 ## Donations
 
