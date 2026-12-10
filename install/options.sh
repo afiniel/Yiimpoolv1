@@ -14,18 +14,19 @@ source /etc/yiimpooldonate.conf
 source /etc/functions.sh
 source /etc/yiimpoolversion.conf
 
+yiimpool_ui_init
+
 show_menu() {
-    RESULT=$(dialog --stdout --title "YiimPool options $VERSION" --menu "Upgrades and maintenance tools" -1 65 10 \
-        ' ' "═══════════  Upgrade ═══════════" \
-        1 "Upgrade YiimPool Installer" \
-        2 "Upgrade Stratum Only" \
-        ' ' "═══════════  Tools ═════════════" \
-        3 "Add New Stratum Server" \
-        4 "Restore from Backup" \
-        5 "System Health Check" \
-        6 "View Update History" \
-        7 "Database Tool Menu" \
-        ' ' "════════════════════════════════" \
+    RESULT=$(dialog --stdout --colors --backtitle "$YIIMPOOL_BACKTITLE" \
+        --title " Manage and upgrade " --cancel-label "Back" \
+        --menu "$(yiimpool_update_line)\n\n\Zb\Z6Upgrade\Zn 1-2    \Zb\Z6Tools\Zn 3-7" 19 70 8 \
+        1 "Upgrade YiimPool installer" \
+        2 "Upgrade stratum only (rebuild + new algos)" \
+        3 "Add a new stratum server" \
+        4 "Restore from backup" \
+        5 "System health check" \
+        6 "View update history" \
+        7 "Database tools" \
         8 "Exit")
 
     case "$RESULT" in
@@ -90,13 +91,12 @@ show_menu() {
             exit 0
             ;;
         *)
-            show_menu
+            # Back / Esc: return to the main menu
+            clear
+            cd "$HOME/Yiimpoolv1/install" && source menu.sh
             ;;
     esac
 }
 
 # Start the menu
-clear
-print_header "Manage and upgrade"
-print_info "Upgrades, stratum servers, backups, health check, and database tools"
 show_menu

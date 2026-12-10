@@ -61,33 +61,39 @@ if [ ! -d $STORAGE_ROOT/yiimp/yiimp_setup ]; then
     sudo touch $STORAGE_ROOT/yiimp/yiimp_setup/log/installer.log
 fi
 
-sudo chmod 755 /home/crypto-data/
+sudo chmod 755 "$STORAGE_ROOT/"
 
-print_header "WireGuard and network mode"
+# Steps shown as "Step n of N" (WireGuard adds one)
+INSTALL_TOTAL=10
+STEP=0
+next_stage() { STEP=$((STEP + 1)); install_stage "$STEP" "$INSTALL_TOTAL" "$1"; }
+
+next_stage "Server layout"
 source menu.sh
-print_header "Pool configuration (interactive)"
+next_stage "Pool configuration"
 source questions.sh
 source $HOME/Yiimpoolv1/yiimp_single/.wireguard.install.cnf
+[[ "$wireguard" == "true" ]] && INSTALL_TOTAL=11
 
 if [[ ("$wireguard" == "true") ]]; then
-  print_header "WireGuard VPN setup"
+  next_stage "WireGuard VPN"
   source wireguard.sh
   print_success "WireGuard configuration completed"
 fi
 
-print_header "System packages, PHP, and web stack"
+next_stage "System packages, PHP and web stack"
 source system.sh
-print_header "SSL certificates"
+next_stage "SSL certificates"
 source self_ssl.sh
-print_header "MariaDB and YiiMP database"
+next_stage "MariaDB and YiiMP database"
 source db.sh
-print_header "Nginx and PHP-FPM tuning"
+next_stage "NGINX and PHP-FPM"
 source nginx_upgrade.sh
-print_header "YiiMP web application"
+next_stage "YiiMP web application"
 source web.sh
-print_header "Stratum server build"
+next_stage "Stratum build (several minutes)"
 bash stratum.sh
-print_header "Crypto compile utilities"
+next_stage "Coin build tools (DaemonBuilder)"
 source compile_crypto.sh
 #source daemon.sh
 
@@ -98,7 +104,7 @@ source compile_crypto.sh
 # source send_mail.sh
 # fi
 
-print_header "Cleanup, MOTD, and hardening"
+next_stage "Cleanup, MOTD and hardening"
 source server_cleanup.sh
 source motd.sh
 source server_harden.sh

@@ -721,12 +721,19 @@ if [[ "$precompiled" == "true" ]]; then
     print_header "Searching for Wallet Files"
 
     # Find the directory containing wallet files
-    WALLET_DIR=$(find . -type d -exec sh -c '
-        cd "{}" 2>/dev/null && 
-        if find . -maxdepth 1 -type f -executable \( -name "*coind" -o -name "*d" -o -name "*daemon" \) 2>/dev/null | grep -q .; then
-            pwd
-            exit 0
-        fi' \; | head -n 1)
+    # Archives (zip in particular) often drop the executable bit, which made
+    # the search below fail (issue #42). Restore it on every ELF binary first.
+    while IFS= read -r -d '' _f; do
+        if [ "$(head -c 4 "$_f" | od -An -c | tr -d ' \n')" = '177ELF' ]; then
+            sudo chmod +x "$_f"
+        fi
+    done < <(find . -type f -print0)
+
+    # The wallet directory is the one holding the first daemon binary.
+    _first_daemon=$(find "$PWD" -type f -executable \( -name "*coind" -o -name "*d" -o -name "*daemon" \) \
+        ! -name "*.sh" ! -name "*.so*" 2>/dev/null | head -n 1)
+    WALLET_DIR=""
+    [[ -n "$_first_daemon" ]] && WALLET_DIR=$(dirname "$_first_daemon")
 
     if [[ -z "$WALLET_DIR" ]]; then
         print_error "Could not find directory containing wallet files."

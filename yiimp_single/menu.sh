@@ -15,12 +15,14 @@ source /etc/yiimpoolversion.conf
 # Ensure TERM is set for dialog commands
 export TERM=${TERM:-xterm}
 export NCURSES_NO_UTF8_ACS=1
+yiimpool_ui_init
 
-RESULT=$(dialog --stdout --default-item 1 --title "YiimPool YiiMP installer $VERSION" --menu "Choose WireGuard mode for this pool" -1 60 5 \
-    ' ' "═══  Install YiiMP with WireGuard VPN?  ═══" \
-    1 "Yes - Install with WireGuard (Multi-Server)" \
-    2 "No  - Install without WireGuard (Single-Server)" \
-    3 "Exit" 2>/dev/tty)
+RESULT=$(dialog --stdout --colors --backtitle "$YIIMPOOL_BACKTITLE" --default-item 1 \
+    --title " Install YiiMP pool " \
+    --menu "\Zb\Z6Server layout\Zn\n\nSingle server: web, database and stratum on this machine.\nWireGuard: private VPN so stratum servers can be added later." 15 70 3 \
+    1 "WireGuard (multi-server ready)" \
+    2 "Single server" \
+    3 "Cancel" 2>/dev/tty)
 DIALOG_EXIT=$?
 
 # Handle dialog exit codes

@@ -105,24 +105,9 @@ fi
 
 # Fallback: detect DISTRO if not already set by preflight.sh
 if [ -z "${DISTRO:-}" ]; then
-    if [ -f /etc/lsb-release ]; then
-        _ver=$(lsb_release -rs)
-        case "$_ver" in
-            26.04) DISTRO=26 ;;
-            25.04) DISTRO=25 ;;
-            24.04) DISTRO=24 ;;
-            23.04) DISTRO=23 ;;
-            22.04) DISTRO=22 ;;
-            *)     DISTRO=22 ;;
-        esac
-    elif [ -f /etc/debian_version ]; then
-        _ver=$(cut -d. -f1 /etc/debian_version)
-        case "$_ver" in
-            13) DISTRO=13 ;;
-            12) DISTRO=12 ;;
-            11) DISTRO=11 ;;
-            *)  DISTRO=12 ;;
-        esac
+    if ! detect_distro; then
+        print_error "Unsupported operating system. YiimPool supports ${SUPPORTED_OS_TEXT}."
+        exit 1
     fi
 fi
 

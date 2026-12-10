@@ -8,8 +8,7 @@ source /etc/functions.sh
 source $STORAGE_ROOT/yiimp/.yiimp.conf
 source /etc/yiimpooldonate.conf
 
-cd $HOME/Yiimpoolv1/yiimp_single
-
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1
 term_art
 print_header "Server Cleanup and Configuration"
 
@@ -17,12 +16,12 @@ print_status "Installing cron screens to crontab"
 
 (
     crontab -l 2>/dev/null
-    echo "@reboot sleep 20 && /home/crypto-data/yiimp/starts/screens.start.sh"
+    echo "@reboot sleep 20 && $STORAGE_ROOT/yiimp/starts/screens.start.sh"
 ) | crontab -
 if [[ ("$CoinPort" == "no") ]]; then
     (
         crontab -l 2>/dev/null
-        echo "@reboot sleep 20 && /home/crypto-data/yiimp/starts/stratum.start.sh"
+        echo "@reboot sleep 20 && $STORAGE_ROOT/yiimp/starts/stratum.start.sh"
     ) | crontab -
 fi
 
@@ -230,7 +229,7 @@ print_status "Cleaning up installation files"
 sudo rm -r $STORAGE_ROOT/yiimp/yiimp_setup
 
 # Fixing exbitron that make white screen and update main.php
-cd $HOME/Yiimpoolv1/yiimp_single/yiimp_confs
+cd $HOME/Yiimpoolv1/yiimp_single/yiimp_confs || exit 1
 sudo rm -r /home/crypto-data/yiimp/site/web/yaamp/ui/main.php
 sudo rm -r /home/crypto-data/yiimp/site/web/yaamp/modules/admin/coin_form.php
 
@@ -239,7 +238,7 @@ sudo cp -r coin_form.php /home/crypto-data/yiimp/site/web/yaamp/modules/admin
 
 print_success "Server cleanup and configuration completed successfully"
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1
 sudo chmod 755 $STORAGE_ROOT/yiimp/site/log
 sudo chmod 644 $STORAGE_ROOT/yiimp/site/log/debug.log
 sudo chown -R www-data:www-data $STORAGE_ROOT/yiimp/site/log

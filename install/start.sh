@@ -39,8 +39,7 @@ fi
 
 if [[ "$FIRST_TIME_SETUP" == "1" ]]; then
     clear
-    cd "$HOME/Yiimpoolv1/install"
-    
+    cd "$HOME/Yiimpoolv1/install" || exit 1
     source functions.sh
 
     print_header "First-time YiimPool setup"
@@ -48,6 +47,8 @@ if [[ "$FIRST_TIME_SETUP" == "1" ]]; then
     # Copy functions to /etc
     sudo cp -r functions.sh /etc/
     sudo cp -r editconf.py /usr/bin
+    sudo mkdir -p /etc/yiimpool
+    sudo cp -f dialogrc /etc/yiimpool/dialogrc
     sudo chmod +x /usr/bin/editconf.py
     print_success "functions.sh and editconf.py installed"
 
@@ -88,7 +89,7 @@ if [[ "$FIRST_TIME_SETUP" == "1" ]]; then
         message_box "Yiimpool Installer $VERSION" \
         "${YELLOW}Hello and thanks for using the Yiimpool Installer!${NC}
         \n\n${GREEN}Installation for the most part is fully automated. In most cases any user responses that are needed are asked prior to the installation.${NC}
-        \n\n${RED}NOTE: You should only install this on a brand new Ubuntu 22.04, 23.04, 24.04, 25.04, or 26.04 installation.${NC}"
+        \n\n${RED}NOTE: You should only install this on a brand new Ubuntu 22.04, 24.04 or 26.04 LTS, or Debian 12 or 13 installation.${NC}"
         source existing_user.sh
         exit
     else
@@ -121,13 +122,15 @@ else
     print_status "Refreshing /etc/functions.sh from the repository copy"
     # Always refresh /etc/functions.sh so it stays in sync with the repo
     sudo cp -f "$HOME/Yiimpoolv1/install/functions.sh" /etc/functions.sh
+    sudo mkdir -p /etc/yiimpool
+    sudo cp -f "$HOME/Yiimpoolv1/install/dialogrc" /etc/yiimpool/dialogrc
     source /etc/functions.sh
     source /etc/yiimpool.conf
     print_success "Functions and yiimpool.conf loaded"
 
     print_header "Main menu"
     print_info "Choose Install or Manage & Upgrade options"
-    cd "$HOME/Yiimpoolv1/install"
+    cd "$HOME/Yiimpoolv1/install" || exit 1
     source menu.sh
     cd ~
 fi

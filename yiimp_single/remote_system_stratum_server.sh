@@ -21,12 +21,12 @@ source "$STORAGE_ROOT/yiimp/.yiimp.conf"
 
 set -eu -o pipefail
 
-function print_error {
+function on_install_error {
     read -r line file <<< "$(caller)"
     echo "An error occurred in line $line of file $file:" >&2
     sed "${line}q;d" "$file" >&2
 }
-trap print_error ERR
+trap on_install_error ERR
 
 term_art
 print_header "Remote Stratum System Configuration"
@@ -42,7 +42,7 @@ hide_output sudo apt-get install -y software-properties-common build-essential
 
 # CertBot
 
-if [[ "$DISTRO" == "22" || "$DISTRO" == "23" || "$DISTRO" == "24" || "$DISTRO" == "25" || "$DISTRO" == "26" ]]; then
+if is_ubuntu; then
     print_status "Installing CertBot (snap)..."
     hide_output sudo apt install -y snapd
     hide_output sudo snap install core
@@ -53,13 +53,13 @@ if [[ "$DISTRO" == "22" || "$DISTRO" == "23" || "$DISTRO" == "24" || "$DISTRO" =
     fi
     print_success "CertBot installed."
 
-elif [[ "$DISTRO" == "12" || "$DISTRO" == "11" || "$DISTRO" == "13" ]]; then
+elif is_debian; then
     print_status "Installing CertBot..."
     hide_output sudo apt install -y certbot
     print_success "CertBot installed."
 fi
 
-#if [[ "$DISTRO" == "20" || "$DISTRO" == "22" || "$DISTRO" == "23" || "$DISTRO" == "24" ]]; then
+#if is_ubuntu; then
 #    echo
 #    echo -e "$MAGENTA Detected$GREEN Distro $DISTRO $RED installing requirements.. ${NC}"
 #    hide_output sudo apt install -y snapd
@@ -79,36 +79,11 @@ if [ ! -f /etc/apt/keyrings/mariadb.gpg ]; then
 fi
 
 REPO_LINE=""
-case "$DISTRO" in
-    "22")   # Ubuntu 22.04
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,ppc64el,s390x] https://mirror.mariadb.org/repo/11.8/ubuntu jammy main"
-        ;;
-    "23")   # Ubuntu 23.04
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,ppc64el,s390x] https://mirror.mariadb.org/repo/11.8/ubuntu mantic main"
-        ;;
-    "24")   # Ubuntu 24.04
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,ppc64el,s390x] https://mirror.mariadb.org/repo/11.8/ubuntu noble main"
-        ;;
-    "25")   # Ubuntu 25.04
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,ppc64el,s390x] https://mirror.mariadb.org/repo/11.8/ubuntu plucky main"
-        ;;
-    "26")   # Ubuntu 26.04
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,ppc64el,s390x] https://mirror.mariadb.org/repo/11.8/ubuntu resolute main"
-        ;;
-    "13")   # Debian 13
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,i386,ppc64el] https://mirror.mariadb.org/repo/11.8/debian trixie main"
-        ;;
-    "12")   # Debian 12
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,i386,ppc64el] https://mirror.mariadb.org/repo/11.8/debian bookworm main"
-        ;;
-    "11")   # Debian 11
-        REPO_LINE="deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=amd64,arm64,i386,ppc64el] https://mirror.mariadb.org/repo/11.8/debian bullseye main"
-        ;;
-    *)
-        echo "Unsupported distro version: $DISTRO"
-        exit 1
-        ;;
-esac
+if ! is_ubuntu && ! is_debian; then
+    print_error "Unsupported OS for MariaDB repository (DISTRO=$DISTRO). Supported: ${SUPPORTED_OS_TEXT}"
+    exit 1
+fi
+REPO_LINE=$(mariadb_repo_line)
 
 echo "$REPO_LINE" | sudo tee /etc/apt/sources.list.d/mariadb.list >/dev/null
 print_success "MariaDB repository configured."
@@ -181,100 +156,37 @@ fi
 
 hide_output sudo apt-get update
 
-print_status "Installing PHP 8.1..."
-sleep 3
+print_header "Installing PHP ${PHP_VERSION}"
+print_status "Adding PHP repository (packages.sury.org)"
+if ! add_php_repository; then
+    print_error "Cannot continue without PHP ${PHP_VERSION}."
+    exit 1
+fi
+print_success "PHP repository ready"
 
-if [[ "$DISTRO" == "12" ]]; then
-    hide_output sudo apt install -y python3-launchpadlib
+# Versioned modules only (see yiimp_single/system.sh).
+P="php${PHP_VERSION}"
+hide_output sudo apt-get install -y "$P" "$P-fpm" "$P-opcache" "$P-common" "$P-cli" "$P-cgi" "$P-gd" \
+    "$P-mysql" "$P-curl" "$P-intl" "$P-xsl" "$P-zip" "$P-mbstring" "$P-memcache" "$P-memcached"
+apt_install_available "$P-imap" "$P-pspell" "$P-sqlite3" "$P-tidy" "$P-xmlrpc" "$P-imagick" "$P-gettext" \
+    php-pear php-auth-sasl mcrypt imagemagick memcached
+apt_install_available fail2ban python3 python3-dev python3-pip curl git sudo coreutils pollinate unzip \
+    unattended-upgrades cron pwgen libgmp-dev libcurl4-gnutls-dev libkrb5-dev libldap2-dev libidn11-dev \
+    gnutls-dev librtmp-dev build-essential libtool autotools-dev automake pkg-config libevent-dev \
+    bsdmainutils libssl-dev cmake gnupg2 ca-certificates lsb-release nginx libsodium-dev libnghttp2-dev \
+    libssh2-1 libssh2-1-dev libpsl-dev libssh-dev libbrotli-dev ntpsec-ntpdate
+if is_debian; then
+    apt_install_available certbot
 fi
 
-if [[ "$DISTRO" == "26" ]]; then
-    if [ ! -f /etc/apt/sources.list.d/php.list ]; then
-        hide_output sudo apt install -y apt-transport-https lsb-release ca-certificates curl
-        curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
-        hide_output sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
-        echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/php.list
-        hide_output sudo apt-get update
-    fi
-elif [[ "$DISTRO" == "22" || "$DISTRO" == "23" || "$DISTRO" == "24" || "$DISTRO" == "25" ]]; then
-    if ! grep -rq "ondrej/php" /etc/apt/sources.list.d/ 2>/dev/null; then
-        hide_output sudo add-apt-repository -y ppa:ondrej/php
-    fi
-elif [[ "$DISTRO" == "13" || "$DISTRO" == "12" || "$DISTRO" == "11" ]]; then
-    if [ ! -f /etc/apt/sources.list.d/php.list ]; then
-        hide_output sudo apt-get install -y apt-transport-https lsb-release ca-certificates
-        curl -fsSL https://packages.sury.org/php/apt.gpg | sudo gpg --dearmor -o /etc/apt/keyrings/php.gpg
-        echo "deb [signed-by=/etc/apt/keyrings/php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/php.list
-        hide_output sudo apt-get update
-    fi
+sudo systemctl enable --now "php${PHP_VERSION}-fpm" >/dev/null 2>&1
+
+print_status "Setting PHP ${PHP_VERSION} as the system default..."
+if ! update-alternatives --list php 2>/dev/null | grep -q "/usr/bin/php${PHP_VERSION}"; then
+    sudo update-alternatives --install /usr/bin/php php "/usr/bin/php${PHP_VERSION}" "${PHP_VERSION//./}"
 fi
-
-hide_output sudo apt-get update
-
-if [[ "$DISTRO" == "22" || "$DISTRO" == "23" || "$DISTRO" == "24" || "$DISTRO" == "25" || "$DISTRO" == "26" ]]; then
-
-    hide_output sudo apt install -y php8.1-fpm php8.1-opcache php8.1 php8.1-common php8.1-gd
-    hide_output sudo apt install -y php8.1-mysql php8.1-imap php8.1-cli php8.1-cgi
-    hide_output sudo apt install -y php-pear php-auth-sasl mcrypt imagemagick libruby
-    hide_output sudo apt install -y php8.1-curl php8.1-intl php8.1-pspell php8.1-sqlite3
-    hide_output sudo apt install -y php8.1-tidy php8.1-xmlrpc php8.1-xsl memcached php-memcache
-    hide_output sudo apt install -y php-imagick php-gettext php8.1-zip php8.1-mbstring
-    hide_output sudo apt install -y fail2ban ntpdate python3 python3-dev python3-pip
-    hide_output sudo apt install -y curl git sudo coreutils pollinate unzip unattended-upgrades cron
-    hide_output sudo apt install -y pwgen libgmp3-dev libmysqlclient-dev libcurl4-gnutls-dev
-    hide_output sudo apt install -y libkrb5-dev libldap2-dev libidn11-dev gnutls-dev librtmp-dev
-    hide_output sudo apt install -y build-essential libtool autotools-dev automake pkg-config libevent-dev bsdmainutils libssl-dev
-    hide_output sudo apt install -y automake cmake gnupg2 ca-certificates lsb-release nginx certbot libsodium-dev
-    hide_output sudo apt install -y libnghttp2-dev librtmp-dev libssh2-1 libssh2-1-dev libldap2-dev libidn11-dev libpsl-dev libkrb5-dev php8.1-memcache php8.1-memcached memcached
-    hide_output sudo apt install -y php8.1-mysql
-    hide_output sudo apt install -y libssh-dev libbrotli-dev php8.1-curl
-
-elif [[ "$DISTRO" == "12" || "$DISTRO" == "11" ]]; then
-    # Install packages specific to Debian 12
-    hide_output sudo apt install -y php8.1-fpm php8.1-opcache php8.1 php8.1-common php8.1-gd
-    hide_output sudo apt install -y php8.1-mysql php8.1-imap php8.1-cli php8.1-cgi
-    hide_output sudo apt install -y php-pear php-auth-sasl mcrypt imagemagick libruby
-    hide_output sudo apt install -y php8.1-curl php8.1-intl php8.1-pspell php8.1-recode php8.1-sqlite3
-    hide_output sudo apt install -y php8.1-tidy php8.1-xmlrpc php8.1-xsl memcached php-memcache
-    hide_output sudo apt install -y php-imagick php-gettext php8.1-zip php8.1-mbstring
-    hide_output sudo apt install -y fail2ban ntpdate python3 python3-dev python3-pip
-    hide_output sudo apt install -y curl git sudo coreutils pollinate unzip unattended-upgrades cron
-    hide_output sudo apt install -y pwgen libgmp3-dev libmysqlclient-dev libcurl4-gnutls-dev
-    hide_output sudo apt install -y libkrb5-dev libldap2-dev libidn11-dev gnutls-dev librtmp-dev
-    hide_output sudo apt install -y build-essential libtool autotools-dev automake pkg-config libevent-dev bsdmainutils libssl-dev
-    hide_output sudo apt install -y automake cmake gnupg2 ca-certificates lsb-release nginx certbot libsodium-dev
-    hide_output sudo apt install -y libnghttp2-dev librtmp-dev libssh2-1 libssh2-1-dev libldap2-dev libidn11-dev libpsl-dev libkrb5-dev php8.1-memcache php8.1-memcached memcached
-    hide_output sudo apt install -y php8.1-mysql
-    hide_output sudo apt install -y libssh-dev libbrotli-dev php8.1-curl
-
-fi
-
-if [[ ("$DISTRO" == "20" ) || "$DISTRO" == "22" || "$DISTRO" == "23" || "$DISTRO" == "24" || "$DISTRO" == "25" || "$DISTRO" == "26" ]]; then
-
-	hide_output sudo apt install -y php8.1-fpm php8.1-opcache php8.1 php8.1-common php8.1-gd php8.1-mysql php8.1-imap php8.1-cli
-	hide_output sudo apt install -y php8.1-cgi php8.1-curl php8.1-intl php8.1-pspell
-	hide_output sudo apt install -y php8.1-sqlite3 php8.1-tidy php8.1-xmlrpc php8.1-xsl php8.1-zip
-	hide_output sudo apt install -y php8.1-mbstring php8.1-memcache php8.1-memcached certbot
-	hide_output sudo apt install -y libssh-dev libbrotli-dev
-	sleep 2
-	sudo systemctl start php8.1-fpm
-	sudo systemctl status php8.1-fpm | sed -n "1,3p"
-
-    elif [[ "$DISTRO" == "12" || "$DISTRO" == "11" ]]; then
-
-    hide_output sudo apt install -y php8.1-fpm php8.1-opcache php8.1 php8.1-common php8.1-gd php8.1-mysql php8.1-imap php8.1-cli
-    hide_output sudo apt install -y php8.1-cgi php8.1-curl php8.1-intl php8.1-pspell
-    hide_output sudo apt install -y php8.1-sqlite3 php8.1-tidy php8.1-xmlrpc php8.1-xsl php8.1-zip
-    hide_output sudo apt install -y php8.1-mbstring php8.1-memcache php8.1-memcached certbot
-    hide_output sudo apt install -y libssh-dev libbrotli-dev
-    sleep 2
-    sudo systemctl start php8.1-fpm
-    sudo systemctl status php8.1-fpm | sed -n "1,3p"
-fi
-
-print_status "Setting PHP 8.1 as the system default..."
-sudo update-alternatives --set php /usr/bin/php8.1
-print_success "PHP 8.1 set as default."
+sudo update-alternatives --set php "/usr/bin/php${PHP_VERSION}"
+print_success "PHP ${PHP_VERSION} set as default."
 
 print_status "Cloning YiiMP repository..."
 hide_output sudo git clone "${YiiMPRepo}" "$STORAGE_ROOT/yiimp/yiimp_setup/yiimp"

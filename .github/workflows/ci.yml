@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly: catch upstream yiimp changes that break the stratum build.
+    - cron: "0 6 * * 1"
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck (errors)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          git ls-files '*.sh' | xargs shellcheck -S error
+
+  build:
+    name: build on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:12", "debian:13"]
+    steps:
+      - name: Base tools
+        run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo git ca-certificates procps lsb-release
+      - uses: actions/checkout@v4
+      - name: Build stratum and apply migrations
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: tests/build_stratum_test.sh
+      - name: Build Berkeley DB 4.8 (DaemonBuilder)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: tests/build_bdb_test.sh

@@ -7,7 +7,9 @@
 # 											 #
 ##############################################
 
-source /etc/yiimpoolversion.conf
+if [ -r /etc/yiimpoolversion.conf ]; then
+	source /etc/yiimpoolversion.conf
+fi
 
 ESC_SEQ="\x1b["
 YELLOW='\033[1;33m'
@@ -208,14 +210,14 @@ function prepare_apt_for_install {
 
 function hide_output {
 	OUTPUT=$(mktemp)
-	$@ &>$OUTPUT &
+	"$@" &>"$OUTPUT" &
 	local _hpid=$!
 	spinner
 	wait "$_hpid"
 	E=$?
 	if [ $E != 0 ]; then
 		echo
-		echo FAILED: $@
+		echo "FAILED: $*"
 		echo -----------------------------------------
 		cat $OUTPUT
 		echo -----------------------------------------
@@ -439,137 +441,395 @@ function get_default_privateip {
 }
 
 
-# Yiimpool functions
+#########################################################
+# Supported operating systems
+#
+# Ubuntu 22.04 / 24.04 / 26.04 LTS and Debian 12 / 13.
+# End-of-life releases (Ubuntu 23.04, 25.04, Debian 11) no longer get
+# MariaDB, PHP or NGINX repository builds, so installs there fail.
+#########################################################
 
-# Function to upgrade stratum
-upgrade_stratum() {
-    log_message "$YELLOW" "Upgrading stratum..."
-    
-    # Set up directory variables
-    YIIMP_DIR="$STORAGE_ROOT/yiimp/yiimp_setup/yiimp"
-    
-    # Remove existing directory if it exists
-    if [[ -d "$YIIMP_DIR" ]]; then
-        sudo rm -rf "$YIIMP_DIR"
-    fi
-    
-    # Clone fresh YiiMP repository
-    log_message "$GREEN" "Cloning fresh YiiMP repository..."
-    if ! sudo git clone "${YiiMPRepo}" "$YIIMP_DIR"; then
-        log_message "$RED" "Failed to clone YiiMP repository. Exiting..."
-        return 1
-    fi
-    
-    # Set gcc version
-    log_message "$GREEN" "Setting gcc to version 9..."
-    hide_output sudo update-alternatives --set gcc /usr/bin/gcc-9
-    
-    # Build stratum
-    cd $YIIMP_DIR/stratum
-    sudo git submodule init
-    sudo git submodule update
-    
-    # Build secp256k1
-    cd secp256k1 
-    sudo chmod +x autogen.sh
-    hide_output sudo ./autogen.sh
-    hide_output sudo ./configure --enable-experimental --enable-module-ecdh --with-bignum=no --enable-endomorphism
-    hide_output sudo make -j$((`nproc`+1))
-    
-    # Return to stratum directory
-    cd $YIIMP_DIR/stratum
-    
-    # Build components
-    log_message "$GREEN" "Building stratum components..."
-    
-    # Build algos
-    if ! sudo make -C algos -j$(($(nproc)+1)); then
-        log_message "$RED" "Failed to build algos. Please check the build output above for errors."
-        return 1
-    fi
-    log_message "$GREEN" "algos built successfully!"
-    
-    # Build sha3
-    if ! sudo make -C sha3 -j$(($(nproc)+1)); then
-        log_message "$RED" "Failed to build sha3. Please check the build output above for errors."
-        return 1
-    fi
-    log_message "$GREEN" "sha3 built successfully!"
-    
-    # Build iniparser
-    if ! sudo make -C iniparser -j$(($(nproc)+1)); then
-        log_message "$RED" "Failed to build iniparser. Please check the build output above for errors."
-        return 1
-    fi
-    log_message "$GREEN" "iniparser built successfully!"
-    
-    # Build main stratum
-    if ! sudo make -j$(($(nproc)+1)); then
-        log_message "$RED" "Failed to build stratum. Please check the build output above for errors."
-        return 1
-    fi
-    log_message "$GREEN" "stratum built successfully!"
-    
-    # Stop stratum service before installation
-    sudo systemctl stop yiimp_stratum
-    
-    # Backup existing stratum configuration
-    if [ -d "$STRATUM_DIR" ]; then
-        sudo cp -r "$STRATUM_DIR/config" "$STRATUM_DIR/config_backup"
-    fi
-    
-    # Install stratum
-    log_message "$GREEN" "Installing stratum..."
-    if ! sudo mv stratum "$STORAGE_ROOT/yiimp/site/stratum"; then
-        log_message "$RED" "Failed to install stratum."
-        return 1
-    fi
-    
-    # Restore configuration if backup exists
-    if [ -d "$STRATUM_DIR/config_backup" ]; then
-        sudo cp -r "$STRATUM_DIR/config_backup/"* "$STRATUM_DIR/config/"
-        sudo rm -r "$STRATUM_DIR/config_backup"
-    fi
-    
-    # Copy yaamp.php
-    log_message "$GREEN" "Copying yaamp.php to the site directory..."
-    cd $YIIMP_DIR/web/yaamp/core/functions/
-    sudo cp -r yaamp.php $STORAGE_ROOT/yiimp/site/web/yaamp/core/functions
-    
-    # Reset gcc version
-    hide_output sudo update-alternatives --set gcc /usr/bin/gcc-10
-    
-    # Start stratum service
+SUPPORTED_OS_TEXT="Ubuntu 22.04, 24.04 or 26.04 LTS, or Debian 12 or 13"
 
-    
-    log_message "$GREEN" "Stratum upgrade completed successfully!"
-    return 0
+# Sets DISTRO (22, 24, 26, 12 or 13) and DISTRO_CODENAME. Returns 1 if unsupported.
+detect_distro() {
+	local os_id os_ver
+	os_id=$(. /etc/os-release 2>/dev/null && echo "${ID:-}")
+	os_ver=$(. /etc/os-release 2>/dev/null && echo "${VERSION_ID:-}")
+	DISTRO_CODENAME=$(. /etc/os-release 2>/dev/null && echo "${VERSION_CODENAME:-}")
+	DISTRO_NAME=$(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-$os_id $os_ver}")
+	case "${os_id}:${os_ver}" in
+		ubuntu:22.04) DISTRO=22 ;;
+		ubuntu:24.04) DISTRO=24 ;;
+		ubuntu:26.04) DISTRO=26 ;;
+		debian:12)    DISTRO=12 ;;
+		debian:13)    DISTRO=13 ;;
+		*) DISTRO=""; return 1 ;;
+	esac
+	export DISTRO DISTRO_CODENAME DISTRO_NAME
+	return 0
 }
 
+is_ubuntu() { [[ "${DISTRO:-}" == "22" || "${DISTRO:-}" == "24" || "${DISTRO:-}" == "26" ]]; }
+is_debian() { [[ "${DISTRO:-}" == "12" || "${DISTRO:-}" == "13" ]]; }
 
-display_version_info() {
-    print_status "Installed YiimPool installer version: $VERSION"
-    print_info "Checking GitHub for a newer release tag"
+# Distro codename for third-party apt repositories (jammy, noble, resolute, bookworm, trixie).
+distro_codename() {
+	if [ -n "${DISTRO_CODENAME:-}" ]; then
+		echo "$DISTRO_CODENAME"
+	else
+		lsb_release -cs 2>/dev/null
+	fi
+}
 
-    cd $HOME/Yiimpoolv1
-    sudo git fetch --tags
-    LATEST_TAG=$(sudo git describe --tags `sudo git rev-list --tags --max-count=1`)
-    
-    if [ "$VERSION" != "$LATEST_TAG" ]; then
-        print_warning "New version available: $LATEST_TAG"
-        print_status "Update the installer from Git? (y/n)"
-        read -r update_choice
-        
-        if [[ "$update_choice" =~ ^[Yy]$ ]]; then
-            cd $HOME/Yiimpoolv1/yiimp_upgrade
-            source upgrade.sh --full
-        else
-            print_info "Update skipped"
-        fi
-    else
-        print_success "You are on the latest tagged version"
-    fi
-    echo
+# apt source line for the MariaDB 11.8 LTS repository on this distro.
+mariadb_repo_line() {
+	local family arches
+	if is_debian; then
+		family=debian; arches="amd64,arm64,ppc64el"
+	else
+		family=ubuntu; arches="amd64,arm64,ppc64el,s390x"
+	fi
+	echo "deb [signed-by=/etc/apt/keyrings/mariadb.gpg arch=${arches}] https://mirror.mariadb.org/repo/11.8/${family} $(distro_codename) main"
+}
+
+# PHP version for the YiiMP web panel (legacy web/ app).
+PHP_VERSION="${PHP_VERSION:-8.1}"
+
+# Adds the packages.sury.org PHP repository (Debian and Ubuntu) and checks
+# that php${PHP_VERSION} can be installed from it.
+add_php_repository() {
+	if ! grep -rqs "packages.sury.org/php" /etc/apt/sources.list.d/; then
+		hide_output sudo apt-get install -y apt-transport-https lsb-release ca-certificates curl
+		curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+		hide_output sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
+		echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(distro_codename) main" | \
+			sudo tee /etc/apt/sources.list.d/php.list >/dev/null
+	fi
+	hide_output sudo apt-get update
+	if ! apt-cache show "php${PHP_VERSION}-fpm" >/dev/null 2>&1; then
+		print_error "php${PHP_VERSION} is not available from packages.sury.org for $(distro_codename)."
+		return 1
+	fi
+	return 0
+}
+
+# Install the listed packages that this OS provides and warn about the rest,
+# so one renamed or retired package does not abort the whole install.
+apt_install_available() {
+	local pkg
+	local -a avail=() missing=()
+	for pkg in "$@"; do
+		if apt-cache show "$pkg" >/dev/null 2>&1; then
+			avail+=("$pkg")
+		else
+			missing+=("$pkg")
+		fi
+	done
+	if [ ${#missing[@]} -gt 0 ]; then
+		print_warning "Skipping packages not available on this OS: ${missing[*]}"
+	fi
+	if [ ${#avail[@]} -gt 0 ]; then
+		hide_output sudo apt-get install -y "${avail[@]}"
+	fi
+	return 0
+}
+
+# Extra C flags for old C code (Berkeley DB, coin daemons) on new compilers:
+# GCC 14 made implicit declarations errors, which breaks configure checks.
+legacy_cflags() {
+	local v
+	v=$(gcc -dumpversion 2>/dev/null | cut -d. -f1)
+	if [ "${v:-0}" -ge 14 ]; then
+		echo "-std=gnu17 -fpermissive"
+	else
+		echo "-std=gnu17"
+	fi
+}
+
+#########################################################
+# DaemonBuilder dependency builds (used by daemon_builder/berkeley.sh)
+# Callers set DB_PREFIX, BUILD_TMP and LEGACY_CFLAGS.
+#########################################################
+
+# fetch_verified <url> <sha256|"">: download over HTTPS and check the checksum.
+fetch_verified() {
+	local url="$1" sum="$2" file
+	file=$(basename "$url")
+	hide_output sudo curl -fsSL --retry 3 -o "$file" "$url"
+	if [ -n "$sum" ] && ! echo "${sum}  ${file}" | sha256sum -c --status; then
+		print_error "Checksum mismatch for ${file}; refusing to build it."
+		sudo rm -f "$file"
+		exit 1
+	fi
+}
+
+# build_bdb <version> <url> <sha256> <install dir name>
+build_bdb() {
+	local ver="$1" url="$2" sum="$3" dest="$4"
+	local file src h
+	file=$(basename "$url")
+	src="${file%.tar.gz}"
+	print_header "Berkeley DB ${ver}"
+	if [ -f "$DB_PREFIX/berkeley/$dest/lib/libdb_cxx.a" ]; then
+		print_info "Already installed in $DB_PREFIX/berkeley/$dest"
+		return 0
+	fi
+	cd "$BUILD_TMP" || exit 1
+	fetch_verified "$url" "$sum"
+	hide_output sudo tar -xzf "$file"
+	# GCC defines __atomic_compare_exchange as a builtin; rename BDB's own.
+	for h in "$src/dbinc/atomic.h" "$src/src/dbinc/atomic.h"; do
+		if [ -f "$h" ] && [ "$ver" != "18.1" ]; then
+			sudo sed -i 's/__atomic_compare_exchange/__atomic_compare_exchange_db/g' "$h"
+		fi
+	done
+	cd "$src/build_unix" || exit 1
+	hide_output sudo env CFLAGS="$LEGACY_CFLAGS" ../dist/configure --enable-cxx --disable-shared --with-pic \
+		--prefix="$DB_PREFIX/berkeley/$dest"
+	hide_output sudo make -j"$(nproc)"
+	hide_output sudo make install
+	cd "$BUILD_TMP" || exit 1
+	sudo rm -rf "$file" "$src"
+	print_success "Berkeley DB ${ver} installed in $DB_PREFIX/berkeley/$dest"
+}
+
+# Yiimpool functions
+
+#########################################################
+# Stratum build helpers
+#
+# Current yiimp stratum builds with -march=x86-64-v2 (GCC 11+), links
+# libsodium and randomx, and has legacy C code that GCC 14+ rejects by
+# default. These helpers are shared by the single-server install, the
+# remote stratum install and the stratum upgrade.
+#########################################################
+
+STRATUM_BUILD_LOG="${STRATUM_BUILD_LOG:-/var/log/yiimpool/stratum-build.log}"
+
+# Run a build step, logging its output. Returns the command's status and
+# prints the end of the log on failure (unlike hide_output, it never exits).
+run_build_step() {
+	local desc="$1" out rc pid
+	shift
+	out=$(mktemp)
+	sudo mkdir -p "$(dirname "$STRATUM_BUILD_LOG")"
+	"$@" >"$out" 2>&1 &
+	pid=$!
+	spinner
+	wait "$pid"
+	rc=$?
+	{ echo "==> ${desc} (exit ${rc})"; cat "$out"; } | sudo tee -a "$STRATUM_BUILD_LOG" >/dev/null
+	if [ "$rc" -ne 0 ]; then
+		print_error "${desc} failed (full log: ${STRATUM_BUILD_LOG}). Last lines:"
+		tail -n 30 "$out"
+	fi
+	rm -f "$out"
+	return "$rc"
+}
+
+# Packages needed to compile stratum and blocknotify.
+install_stratum_build_deps() {
+	hide_output sudo apt-get install -y build-essential git cmake autoconf automake libtool pkg-config \
+		libgmp-dev libcurl4-openssl-dev libssl-dev libsodium-dev libboost-dev zlib1g-dev
+	# mysql_config comes from libmariadb-dev-compat (Debian/Ubuntu) or libmysqlclient-dev (Ubuntu).
+	if ! command -v mysql_config >/dev/null 2>&1; then
+		hide_output sudo apt-get install -y libmariadb-dev libmariadb-dev-compat
+	fi
+}
+
+# Pick the newest versioned GCC >= 11 and export STRATUM_CC / STRATUM_CXX.
+# The global gcc alternative is left alone: DaemonBuilder coin builds may rely on it.
+select_stratum_compiler() {
+	local v best=""
+	_scan_gcc() {
+		best=""
+		for v in $(ls /usr/bin/gcc-[0-9]* 2>/dev/null | sed -n 's#^/usr/bin/gcc-\([0-9][0-9]*\)$#\1#p' | sort -n); do
+			if [ "$v" -ge 11 ] && [ -x "/usr/bin/g++-$v" ]; then
+				best="$v"
+			fi
+		done
+	}
+	_scan_gcc
+	if [ -z "$best" ]; then
+		hide_output sudo apt-get install -y gcc g++
+		_scan_gcc
+	fi
+	if [ -z "$best" ]; then
+		print_error "GCC 11 or newer is required to build stratum, and none could be installed."
+		return 1
+	fi
+	STRATUM_CC="gcc-${best} -std=gnu17"
+	if [ "$best" -ge 14 ]; then
+		# GCC 14 turned implicit declarations and int/pointer mismatches into errors.
+		STRATUM_CC="${STRATUM_CC} -fpermissive"
+	fi
+	STRATUM_CXX="g++-${best}"
+	export STRATUM_CC STRATUM_CXX
+	print_info "Building stratum with GCC ${best}"
+	return 0
+}
+
+# build_stratum <yiimp stratum source dir>
+# Leaves the binary at <dir>/stratum. Returns non-zero on failure.
+build_stratum() {
+	local dir="$1"
+	local jobs
+	jobs=$(nproc)
+
+	if ! cd "$dir"; then
+		print_error "Stratum source directory not found: $dir"
+		return 1
+	fi
+	select_stratum_compiler || return 1
+
+	run_build_step "Fetching stratum submodules" sudo git submodule update --init --recursive || return 1
+
+	# Newer yiimp links randomx/librandomx.a but its GNUmakefile has no rule to build it.
+	if [ -d randomx ] && [ -f randomx/CMakeLists.txt ] && [ ! -f randomx/librandomx.a ]; then
+		sudo mkdir -p randomx/build
+		run_build_step "Configuring randomx" sudo cmake -S randomx -B randomx/build -DCMAKE_BUILD_TYPE=Release -DARCH=native \
+			-DCMAKE_C_COMPILER="${STRATUM_CXX/g++/gcc}" -DCMAKE_CXX_COMPILER="${STRATUM_CXX}" \
+			-DCMAKE_CXX_FLAGS="-include cstdint" || return 1
+		run_build_step "Building randomx" sudo make -C randomx/build -j"$jobs" || return 1
+		sudo cp randomx/build/librandomx.a randomx/librandomx.a
+	fi
+
+	# "buildonly" exists in both the new GNUmakefile and the legacy Makefile.
+	run_build_step "Compiling stratum" sudo make -j"$jobs" buildonly CC="$STRATUM_CC" CXX="$STRATUM_CXX" || return 1
+
+	if [ ! -x "$dir/stratum" ]; then
+		print_error "Stratum build finished but $dir/stratum was not produced."
+		return 1
+	fi
+	print_success "Stratum compiled"
+	return 0
+}
+
+#########################################################
+# YiiMP database migrations
+#
+# Every sql/*.sql file in the yiimp checkout is applied once, in file-name
+# (date) order, and recorded in the yiimpool_migrations table, so upgrades
+# pick up new algos and tables without re-running old files.
+#########################################################
+
+# Migrations imported by Yiimpool v2.7.x and earlier, before tracking existed.
+YIIMPOOL_LEGACY_SQL=(
+	2024-03-18-add_aurum_algo.sql 2024-03-29-add_github_version.sql 2024-03-31-add_payout_threshold.sql
+	2024-04-01-add_auto_exchange.sql 2024-04-01-shares_blocknumber.sql 2024-04-05-algos_port_color.sql
+	2024-04-22-add_equihash_algos.sql 2024-04-23-add_pers_string.sql 2024-04-29-add_sellthreshold.sql
+	2024-05-04-add_neoscrypt_xaya_algo.sql 2025-02-06-add_usemweb.sql 2025-02-13-add_xelisv2-pepew.sql
+	2025-02-23-add_algo_kawpow.sql 2025-03-31-rename_table_exchange.sql 2025-10-05-add_argon2d1000.sql
+	2025-10-07-add_yespowerADVC.sql 2025-10-27-add_flex.sql 2025-10-27-add_rinhash.sql
+	2025-10-28-add_algo_phihash.sql 2025-11-19-add_algo_meowpow.sql 2025-12-16-add_algo_soterg.sql
+	2026-03-29-add_algo_hoohash_pepew.sql
+)
+
+# apply_yiimp_migrations <sql dir> <database> <root password> [fresh|upgrade]
+apply_yiimp_migrations() {
+	local sql_dir="$1" db="$2" rootpw="$3" mode="${4:-fresh}"
+	local f name applied=0 tracked
+	local -a db_cmd=(sudo mariadb -u root -p"${rootpw}" "$db")
+
+	"${db_cmd[@]}" -e "CREATE TABLE IF NOT EXISTS yiimpool_migrations (
+		name VARCHAR(255) NOT NULL PRIMARY KEY,
+		applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)" || return 1
+
+	tracked=$("${db_cmd[@]}" -N -e "SELECT COUNT(*) FROM yiimpool_migrations")
+	if [ "$mode" = "upgrade" ] && [ "${tracked:-0}" -eq 0 ]; then
+		# Pool installed before tracking: mark what older installers already imported.
+		for name in "${YIIMPOOL_LEGACY_SQL[@]}"; do
+			"${db_cmd[@]}" -e "INSERT IGNORE INTO yiimpool_migrations (name) VALUES ('${name}')"
+		done
+	fi
+
+	for f in "$sql_dir"/*.sql; do
+		[ -f "$f" ] || continue
+		name=$(basename "$f")
+		if [ -n "$("${db_cmd[@]}" -N -e "SELECT 1 FROM yiimpool_migrations WHERE name='${name}'")" ]; then
+			continue
+		fi
+		print_status "Applying ${name}"
+		# --force: some upstream files touch Yii2-only tables (e.g. `migration`) that the
+		# legacy web app does not use; the rest of the file still has to apply.
+		"${db_cmd[@]}" --force < "$f" >/dev/null 2>&1
+		"${db_cmd[@]}" -e "INSERT IGNORE INTO yiimpool_migrations (name) VALUES ('${name}')"
+		applied=$((applied + 1))
+	done
+	print_success "Database migrations up to date (${applied} applied)"
+	return 0
+}
+
+#########################################################
+# Install progress: "Step 3 of 10" banner with a bar and elapsed time
+#########################################################
+
+_repeat_char() { local i out=""; for ((i = 0; i < $2; i++)); do out+="$1"; done; printf '%s' "$out"; }
+
+# install_stage <n> <total> <title>
+install_stage() {
+	local n="$1" total="$2" title="$3" width=24 fill elapsed
+	[ -z "${YIIMPOOL_INSTALL_START:-}" ] && YIIMPOOL_INSTALL_START=$(date +%s) && export YIIMPOOL_INSTALL_START
+	elapsed=$(( $(date +%s) - YIIMPOOL_INSTALL_START ))
+	fill=$(( n * width / total ))
+	printf '\n\033[1;36m  Step %d of %d\033[0m  \033[0;36m%s\033[2m%s\033[0m  \033[2m%02d:%02d elapsed\033[0m\n' \
+		"$n" "$total" "$(_repeat_char █ "$fill")" "$(_repeat_char ░ $(( width - fill )))" \
+		$(( elapsed / 60 )) $(( elapsed % 60 ))
+	print_header "$title"
+	if [ -n "${STORAGE_ROOT:-}" ] && [ -w "$STORAGE_ROOT/yiimp/yiimp_setup/log" ] 2>/dev/null; then
+		echo "$(date '+%F %T') step ${n}/${total}: ${title}" >> "$STORAGE_ROOT/yiimp/yiimp_setup/log/installer.log"
+	fi
+}
+
+#########################################################
+# Menus (dialog) look and update status
+#########################################################
+
+# Dark dialog theme and a top bar with version, OS and host for every menu.
+yiimpool_ui_init() {
+	local os ver
+	if [ -r /etc/yiimpool/dialogrc ]; then
+		export DIALOGRC=/etc/yiimpool/dialogrc
+	elif [ -r "$HOME/Yiimpoolv1/install/dialogrc" ]; then
+		export DIALOGRC="$HOME/Yiimpoolv1/install/dialogrc"
+	fi
+	export NCURSES_NO_UTF8_ACS=1
+	os=$(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-Linux}")
+	ver="${VERSION:-}"
+	YIIMPOOL_BACKTITLE="YiimPool ${ver}  ·  ${os}  ·  $(hostname -f 2>/dev/null || hostname)"
+	export YIIMPOOL_BACKTITLE
+}
+
+# Prints the newest published YiimPool release tag (empty if GitHub is unreachable).
+# Cached for an hour so menus open instantly.
+yiimpool_latest_release() {
+	local cache="/tmp/.yiimpool-latest-release"
+	if [ -f "$cache" ] && [ -n "$(find "$cache" -mmin -60 2>/dev/null)" ]; then
+		cat "$cache"
+		return
+	fi
+	curl -fsS --max-time 4 https://api.github.com/repos/afiniel/Yiimpoolv1/releases/latest 2>/dev/null \
+		| sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 | tee "$cache" 2>/dev/null
+}
+
+# True when tag $1 is newer than tag $2 (version-aware: v2.10.0 > v2.9.9).
+version_newer() {
+	[ -n "$1" ] && [ -n "$2" ] && [ "$1" != "$2" ] && \
+		[ "$(printf '%s\n%s\n' "${1#v}" "${2#v}" | sort -V | tail -n1)" = "${1#v}" ]
+}
+
+# One line for menus: "update available" or "up to date" (dialog --colors markup).
+yiimpool_update_line() {
+	local latest
+	latest=$(yiimpool_latest_release)
+	if version_newer "$latest" "${VERSION:-}"; then
+		echo "\\Z3●\\Zn Update available: \\Zb${latest}\\Zn (Manage and upgrade → Upgrade YiimPool)"
+	elif [ -n "$latest" ]; then
+		echo "\\Z2●\\Zn YiimPool is up to date"
+	else
+		echo "\\Z7●\\Zn Could not check for updates"
+	fi
 }
 
 BOLD='\033[1m'

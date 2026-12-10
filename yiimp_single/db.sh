@@ -27,12 +27,12 @@ source "$HOME/Yiimpoolv1/yiimp_single/.wireguard.install.cnf"
 
 set -eu -o pipefail
 
-function print_error {
+function on_install_error {
     read -r line file <<< "$(caller)"
     echo "An error occurred in line $line of file $file:" >&2
     sed "${line}q;d" "$file" >&2
 }
-trap print_error ERR
+trap on_install_error ERR
 
 term_art
 
@@ -117,48 +117,18 @@ print_success "Database configuration file created"
 
 print_header "Database Import"
 print_status "Importing YiiMP default database values..."
-cd "$STORAGE_ROOT/yiimp/yiimp_setup/yiimp/sql"
-
+cd "$STORAGE_ROOT/yiimp/yiimp_setup/yiimp/sql" || exit 1
 print_status "Importing main database dump..."
 print_info "Importing main dump from '2024-03-06-complete_export.sql.gz' into database '${YiiMPDBName}'"
 sudo zcat 2024-03-06-complete_export.sql.gz | sudo mariadb -u root -p"${DBRootPassword}" "${YiiMPDBName}"
 
-SQL_FILES=(
-    2024-03-18-add_aurum_algo.sql
-    2024-03-29-add_github_version.sql
-    2024-03-31-add_payout_threshold.sql
-    2024-04-01-add_auto_exchange.sql
-    2024-04-01-shares_blocknumber.sql
-    2024-04-05-algos_port_color.sql
-    2024-04-22-add_equihash_algos.sql
-    2024-04-23-add_pers_string.sql
-    2024-04-29-add_sellthreshold.sql
-    2024-05-04-add_neoscrypt_xaya_algo.sql
-    2025-02-06-add_usemweb.sql
-    2025-02-13-add_xelisv2-pepew.sql
-    2025-02-23-add_algo_kawpow.sql
-    2025-03-31-rename_table_exchange.sql
-    2025-10-05-add_argon2d1000.sql
-    2025-10-07-add_yespowerADVC.sql
-    2025-10-27-add_flex.sql
-    2025-10-27-add_rinhash.sql
-    2025-10-28-add_algo_phihash.sql
-    2025-11-19-add_algo_meowpow.sql
-    2025-12-16-add_algo_soterg.sql
-    2026-03-29-add_algo_hoohash_pepew.sql
-)
-
-for file in "${SQL_FILES[@]}"; do
-    print_status "Importing $file..."
-    print_info "Processing SQL migration file '$file'"
-    if [[ "$file" == *.gz ]]; then
-        print_info "File '$file' detected as gzip-compressed; using zcat"
-        sudo zcat "$file" | sudo mariadb -u root -p"${DBRootPassword}" "${YiiMPDBName}" --force --binary-mode
-    else
-        print_info "File '$file' detected as plain SQL; using direct mysql import"
-        sudo mariadb -u root -p"${DBRootPassword}" "${YiiMPDBName}" --force < "$file"
-    fi
-done
+print_status "Applying YiiMP database migrations..."
+# Applies every sql/*.sql newer than the base dump, in date order, and records
+# them so later upgrades only apply new files (see apply_yiimp_migrations).
+if ! apply_yiimp_migrations "$STORAGE_ROOT/yiimp/yiimp_setup/yiimp/sql" "${YiiMPDBName}" "${DBRootPassword}" fresh; then
+    print_error "Database migrations failed"
+    exit 1
+fi
 
 #cd "$HOME/Yiimpoolv1/yiimp_single"/yiimp_confs
 #print_status "Enabling algorithms..."
@@ -224,4 +194,4 @@ print_warning "Please save these credentials in a secure location:"
 print_divider
 
 set +eu +o pipefail
-cd "$HOME/Yiimpoolv1/yiimp_single"
+cd "$HOME/Yiimpoolv1/yiimp_single" || exit 1

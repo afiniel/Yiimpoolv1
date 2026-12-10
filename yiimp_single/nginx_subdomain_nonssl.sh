@@ -20,12 +20,12 @@ source "$HOME/Yiimpoolv1/yiimp_single/.wireguard.install.cnf"
 set -eu -o pipefail
 
 # Function to print error trace on error
-function print_error {
+function on_install_error {
 	read -r line file <<< "$(caller)"
 	echo "An error occurred in line $line of file $file:" >&2
 	sed "${line}q;d" "$file" >&2
 }
-trap print_error ERR
+trap on_install_error ERR
 
 # Display banner
 term_art
@@ -107,7 +107,7 @@ sudo chmod -R 755 /var/www/${DomainName}
 
 print_status "Restarting services..."
 restart_service nginx
-restart_service php8.1-fpm
+restart_service php${PHP_VERSION}-fpm
 
 print_success "NGINX subdomain configuration completed successfully"
 
@@ -123,4 +123,4 @@ print_divider
 # Reset error handling
 set +eu +o pipefail
 
-cd $HOME/Yiimpoolv1/yiimp_single
+cd $HOME/Yiimpoolv1/yiimp_single || exit 1

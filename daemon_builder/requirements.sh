@@ -13,19 +13,19 @@ source $STORAGE_ROOT/yiimp/.yiimp.conf
 
 set -eu -o pipefail
 
-function print_error {
+function on_install_error {
 	read line file <<<$(caller)
 	echo "An error occurred in line $line of file $file:" >&2
 	sed "${line}q;d" "$file" >&2
 }
-trap print_error ERR
+trap on_install_error ERR
 
 term_art
 
 print_header "DaemonBuilder Requirements Setup"
 
 print_status "Setting up DaemonBuilder utilities..."
-cd $HOME/Yiimpoolv1/daemon_builder
+cd $HOME/Yiimpoolv1/daemon_builder || exit 1
 hide_output sudo cp -r $HOME/Yiimpoolv1/daemon_builder/utils/screen-scrypt-daemonbuilder.sh /etc/
 hide_output sudo chmod +x /etc/screen-scrypt-daemonbuilder.sh
 print_success "DaemonBuilder utilities configured"
@@ -47,6 +47,8 @@ DAEMONBUILDER_PACKAGES=(
     "libtool"
     
     "p7zip-full"
+    "unzip"
+    "curl"
     "zlib1g-dev"
     
     "libssl-dev"
@@ -80,13 +82,6 @@ DAEMONBUILDER_PACKAGES=(
     "libunbound-dev"
     "libpgm-dev"
     
-    "libqt5gui5"
-    "libqt5core5a"
-    "libqt5webkit5-dev"
-    "libqt5dbus5"
-    "qttools5-dev"
-    "qttools5-dev-tools"
-    "qtwayland5"
     
     "libprotobuf-dev"
     "protobuf-compiler"
@@ -95,17 +90,14 @@ DAEMONBUILDER_PACKAGES=(
     "libsodium-dev"
     "libunwind8-dev"
     "liblzma-dev"
-    "libreadline6-dev"
+    "libreadline-dev"
     "libldns-dev"
     "libexpat1-dev"
     "libhidapi-dev"
     "libusb-1.0-0-dev"
     "libudev-dev"
     
-    "doxygen"
-    "graphviz"
     
-    "libcanberra-gtk-module"
     "libqrencode-dev"
     "default-libmysqlclient-dev"
     "libnghttp2-dev"
@@ -119,7 +111,9 @@ DAEMONBUILDER_PACKAGES=(
     
 )
 
-hide_output sudo apt-get -y install "${DAEMONBUILDER_PACKAGES[@]}"
+# Coins are built headless (--without-gui), so no Qt/GUI packages are needed.
+# Packages a release no longer ships are skipped with a warning.
+apt_install_available "${DAEMONBUILDER_PACKAGES[@]}"
 
 print_success "All packages installed successfully"
 
@@ -133,5 +127,5 @@ print_success "DaemonBuilder requirements installation completed"
 print_divider
 
 set +eu +o pipefail
-cd $HOME/Yiimpoolv1/daemon_builder
+cd $HOME/Yiimpoolv1/daemon_builder || exit 1
 source $HOME/Yiimpoolv1/daemon_builder/berkeley.sh

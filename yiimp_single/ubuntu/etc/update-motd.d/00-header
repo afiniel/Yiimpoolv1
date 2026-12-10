@@ -1,50 +1,24 @@
-#!/bin/sh
-#
-#    00-header - create the header of the MOTD
-#    Copyright (c) 2013 Nick Charlton
-#    Copyright (c) 2009-2010 Canonical Ltd.
-#
-#    Authors: Nick Charlton <hello@nickcharlton.net>
-#             Dustin Kirkland <kirkland@canonical.com>
-#
-#    This program is free software; you can redistribute it and/or modify
-#    it under the terms of the GNU General Public License as published by
-#    the Free Software Foundation; either version 2 of the License, or
-#    (at your option) any later version.
-#
-#    This program is distributed in the hope that it will be useful,
-#    but WITHOUT ANY WARRANTY; without even the implied warranty of
-#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-#    GNU General Public License for more details.
-#
-#    You should have received a copy of the GNU General Public License along
-#    with this program; if not, write to the Free Software Foundation, Inc.,
-#    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
-#-------------------------------------------------------------------------------
-# Updated by Afiniel for Yiimpool use...
-#-------------------------------------------------------------------------------
+#!/usr/bin/env bash
+#####################################################
+# YiimPool MOTD: header
+# Shared by Ubuntu and Debian. Updated by Afiniel for Yiimpool use.
+#####################################################
 
-clear
+C_RESET=$'\033[0m'; C_DIM=$'\033[2m'; C_BOLD=$'\033[1m'; C_CYAN=$'\033[0;36m'
 
-[ -r /etc/lsb-release ] && . /etc/lsb-release
+os_name=$( . /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-Linux}")
+version=$(grep -E '^VERSION=' /etc/yiimpoolversion.conf 2>/dev/null | cut -d= -f2 | tr -d '"')
+[ -n "$version" ] && [ "${version#v}" = "$version" ] && version="v${version}"
 
-if [ -z "$DISTRIB_DESCRIPTION" ] && [ -x /usr/bin/lsb_release ]; then
-        # Fall back to using the very slow lsb_release utility
-        DISTRIB_DESCRIPTION=$(lsb_release -s -d)
-fi
-
-figlet -f slant -w 100 "Yiimpool" | lolcat -f
-printf "\n"
-
-VERSION="$(grep -E '^VERSION=' /etc/yiimpoolversion.conf 2>/dev/null | cut -d= -f2 | tr -d '"' || echo "")"
-if [ -n "$VERSION" ]; then
-    SHOWVER="${VERSION}"
-    case "$SHOWVER" in
-        v*) ;; # already has leading v
-        *) SHOWVER="v${SHOWVER}" ;;
-    esac
-    printf "Welcome to %s (Yiimpool %s).\n" "$DISTRIB_DESCRIPTION" "$SHOWVER"
+echo
+if command -v figlet >/dev/null 2>&1; then
+    if command -v lolcat >/dev/null 2>&1; then
+        figlet -f slant -w 100 "YiimPool" | lolcat -f -F 0.08
+    else
+        figlet -f slant -w 100 "YiimPool" | sed "s/^/${C_CYAN}/;s/$/${C_RESET}/"
+    fi
 else
-    printf "Welcome to %s (Yiimpool).\n" "$DISTRIB_DESCRIPTION"
+    printf '%s\n' "${C_BOLD}${C_CYAN}  Y I I M P O O L${C_RESET}"
 fi
-printf "\n"
+printf '  %s%s%s  %s·%s  %s  %s·%s  %s\n\n' \
+    "$C_BOLD" "YiimPool ${version:-}" "$C_RESET" "$C_DIM" "$C_RESET" "$os_name" "$C_DIM" "$C_RESET" "$(hostname -f 2>/dev/null || hostname)"

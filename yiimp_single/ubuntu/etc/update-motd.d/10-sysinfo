@@ -1,111 +1,105 @@
 #!/usr/bin/env bash
-#
-#    10-sysinfo - generate the system information
-#    Copyright (c) 2013 Nick Charlton
-#
-#    Authors: Nick Charlton <hello@nickcharlton.net>
-#
-#    This program is free software; you can redistribute it and/or modify
-#    it under the terms of the GNU General Public License as published by
-#    the Free Software Foundation; either version 2 of the License, or
-#    (at your option) any later version.
-#
-#    This program is distributed in the hope that it will be useful,
-#    but WITHOUT ANY WARRANTY; without even the implied warranty of
-#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-#    GNU General Public License for more details.
-#
-#    You should have received a copy of the GNU General Public License along
-#    with this program; if not, write to the Free Software Foundation, Inc.,
-#    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
-# 
-##########################################
-#                                        # 
-# Updated by Afiniel for Yiimpool use... #
-#                                        #
-##########################################
+#####################################################
+# YiimPool MOTD: system and pool status
+# Shared by Ubuntu and Debian; needs no landscape or
+# update-notifier packages. Updated by Afiniel for Yiimpool use.
+#####################################################
 
-source /etc/yiimpooldonate.conf
-source /etc/yiimpool.conf
-source /etc/functions.sh
+[ -r /etc/yiimpool.conf ] && . /etc/yiimpool.conf
+[ -r /etc/yiimpooldonate.conf ] && . /etc/yiimpooldonate.conf
+STORAGE_ROOT="${STORAGE_ROOT:-/home/crypto-data}"
 
-# Define colors
-RED=$'\033[00;31m'
-GREEN=$'\033[00;32m'
-YELLOW=$'\033[00;33m'
-CYAN=$'\033[00;36m'
-RESET=$'\033[0m'
+R=$'\033[0m'; DIM=$'\033[2m'; B=$'\033[1m'
+RED=$'\033[0;31m'; GRN=$'\033[0;32m'; YEL=$'\033[0;33m'; CYN=$'\033[0;36m'
 
-# Function to check process status
-check_process_status() {
-    local process_name="$1"
-    if ps aux | grep -q "[${process_name:0:1}]${process_name:1}"; then
-        echo "${GREEN}running${RESET}"
-    else
-        echo "${RED}stopped${RESET}"
-    fi
+section() { printf '\n  %s%s%s %s%s%s\n' "$B$CYN" "$1" "$R" "$DIM" "$(repeat ─ $((62 - ${#1})))" "$R"; }
+row()     { printf '  %-16s %s\n' "$1" "$2"; }
+
+# repeat <char> <count>
+repeat() { local i out=""; for ((i = 0; i < $2; i++)); do out+="$1"; done; printf '%s' "$out"; }
+
+# bar <used> <total>: 20-wide usage bar coloured by level
+bar() {
+    local used=$1 total=$2 pct=0 fill col
+    [ "$total" -gt 0 ] && pct=$(( used * 100 / total ))
+    fill=$(( pct / 5 ))
+    col=$GRN; [ "$pct" -ge 70 ] && col=$YEL; [ "$pct" -ge 90 ] && col=$RED
+    [ "$fill" -gt 20 ] && fill=20
+    printf '%s%s%s%s%s %3d%%' "$col" "$(repeat █ "$fill")" "$R$DIM" "$(repeat ░ $((20 - fill)))" "$R" "$pct"
 }
 
-# Function to display header information
-print_header() {
-    printf "%-7s %-25s %-16s %-15s\n" "$1" "$2" "$3" "$4"
+# state <ok> <label>: green or red dot followed by a label
+state() { if [ "$1" = ok ]; then printf '%s●%s %s' "$GRN" "$R" "$2"; else printf '%s●%s %s' "$RED" "$R" "$2"; fi; }
+
+svc() {
+    local s
+    for s in "$@"; do
+        if systemctl is-active --quiet "$s" 2>/dev/null; then state ok "$s"; return; fi
+    done
+    state down "$1"
 }
 
-# Function to display a colored message
-colored_message() {
-    echo "${CYAN}$1${RESET}"
-}
+screen_state() { if pgrep -f "SCREEN -dmS $1( |$)" >/dev/null 2>&1; then state ok "$1"; else state down "$1"; fi; }
 
-# Display current date and time
-date=$(date)
-echo -e "${YELLOW}Current date and time:${GREEN} $date ${RESET}"
-echo
+# ── System ──────────────────────────────────────────
+section "System"
+read -r load1 load5 load15 _ < /proc/loadavg
+mem_total=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+mem_avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+mem_used=$(( mem_total - mem_avail ))
+read -r disk_total disk_used < <(df -Pm / | awk 'NR==2 {print $2, $3}')
+row "Uptime"  "$(uptime -p 2>/dev/null | sed 's/^up //')"
+row "Load"    "${load1} ${load5} ${load15}  ${DIM}($(nproc) cores)${R}"
+row "Memory"  "$(bar "$mem_used" "$mem_total")  ${DIM}${mem_used} / ${mem_total} MB${R}"
+row "Disk /"  "$(bar "$disk_used" "$disk_total")  ${DIM}$(( disk_used / 1024 )) / $(( disk_total / 1024 )) GB${R}"
+row "Address" "$(hostname -I 2>/dev/null | awk '{print $1}')"
 
-# Display system information
-colored_message "System information:"
-echo
-/usr/bin/landscape-sysinfo
-echo
+# ── Pool ────────────────────────────────────────────
+section "Pool services"
+php_fpm=$(systemctl list-units --type=service --no-legend 'php*-fpm.service' 2>/dev/null | awk '{print $1}' | head -n1)
+php_fpm=${php_fpm%.service}
+row "Web"      "$(svc nginx)   $(svc "${php_fpm:-php-fpm}")   $(svc memcached)"
+row "Database" "$(svc mariadb mysql)"
+stratums=$(pgrep -cx stratum 2>/dev/null)
+stratums=${stratums:-0}
+if [ "${stratums:-0}" -gt 0 ]; then
+    row "Stratum" "$(state ok "${stratums} port(s) running")"
+else
+    row "Stratum" "$(state down "not running")"
+fi
+row "Screens"  "$(screen_state main)   $(screen_state loop2)   $(screen_state blocks)   $(screen_state debug)"
+row "Wallets"  "${DIM}$STORAGE_ROOT/wallets${R}"
+row "Site"     "${DIM}$STORAGE_ROOT/yiimp/site${R}"
 
-# Pool status
-colored_message "Pool Status:"
-daemon='/home/crypto-data/wallets'
-site='/home/crypto-data/yiimp/site'
-echo
-print_header "Main:" "$(check_process_status 'main')" \
-    "Daemon Directory:" "${YELLOW}$daemon${RESET}"
+# ── Updates ─────────────────────────────────────────
+section "Maintenance"
+if [ -x /usr/lib/update-notifier/apt-check ]; then
+    upd=$(/usr/lib/update-notifier/apt-check 2>&1 | cut -d';' -f1)
+else
+    upd=$(apt-get -s -o Debug::NoLocking=true upgrade 2>/dev/null | grep -c '^Inst')
+fi
+if [ "${upd:-0}" -gt 0 ]; then
+    row "Updates" "${YEL}${upd} package(s) can be upgraded${R}  ${DIM}sudo apt upgrade${R}"
+else
+    row "Updates" "${GRN}System is up to date${R}"
+fi
+if [ -f /var/run/reboot-required ]; then
+    row "Reboot" "${YEL}Required to finish updates${R}"
+fi
 
-print_header "Blocks:" "$(check_process_status 'blocks')" \
-    "YiiMP Directory:" "${YELLOW}$site${RESET}"
+# ── Commands ────────────────────────────────────────
+section "Commands"
+row "yiimpool"       "${DIM}management menu (upgrade, tools, add stratum)${R}"
+row "daemonbuilder"  "${DIM}build or update coin daemons${R}"
+row "screens"        "${DIM}start | stop | restart  main | loop2 | blocks | debug${R}"
+row "screen -r main" "${DIM}attach to a screen; detach with Ctrl+A then D${R}"
+row "motd"           "${DIM}show this page again${R}"
 
-print_header "Loop2:" "$(check_process_status 'loop2')" \
-    "Hint:"" ${GREEN}To view a screen type, screen -r main|loop2|blocks|debug${RESET}"
-
-print_header "Debug:" "$(check_process_status 'log/debug.log')" \
-    "Hint:"" ${GREEN}To detach from a screen type, ctrl+a+d${RESET}"
-echo
-
-# Server screens
-colored_message "Server screens:"
-echo -e "${YELLOW}To ${GREEN}Start${YELLOW} | ${RED}stop${YELLOW} | ${YELLOW}restart${YELLOW} | a screen use the following command.${RESET}"
-echo
-echo -e "${YELLOW}screens${GREEN} start ${YELLOW} |${RED} stop ${YELLOW} |${YELLOW} restart ${YELLOW} | main ${YELLOW} |loop2 ${YELLOW} | blocks ${YELLOW} | debug ${RESET}"
-echo
-
-# Reload hint
-colored_message "To reload this page just type: ${GREEN}motd${RESET}"
-echo
-
-# Donation information
-colored_message "Donations for continued support of this script are welcomed at:"
-echo "---------------------------------------------------------------"
-echo -e "BTC: ${CYAN}  $BTCDON${RESET}"
-echo -e "DOGE: ${CYAN} $DOGEDON${RESET}"
-echo -e "ETH: ${CYAN}  $ETHDON${RESET}"
-echo -e "LTC: ${CYAN}  $LTCDON${RESET}"
-echo "---------------------------------------------------------------"
-
-# Display pending reboots and package updates
-/usr/lib/update-notifier/update-motd-reboot-required
-/usr/lib/update-notifier/apt-check --human-readable
+if [ -n "${BTCDON:-}${LTCDON:-}${ETHDON:-}${DOGEDON:-}" ]; then
+    section "Support YiimPool"
+    [ -n "${BTCDON:-}" ]  && row "BTC"  "${DIM}${BTCDON}${R}"
+    [ -n "${LTCDON:-}" ]  && row "LTC"  "${DIM}${LTCDON}${R}"
+    [ -n "${ETHDON:-}" ]  && row "ETH"  "${DIM}${ETHDON}${R}"
+    [ -n "${DOGEDON:-}" ] && row "DOGE" "${DIM}${DOGEDON}${R}"
+fi
 echo

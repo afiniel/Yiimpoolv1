@@ -13,27 +13,25 @@ source "$STORAGE_ROOT/daemon_builder/conf/info.sh"
 
 cd "$STORAGE_ROOT/daemon_builder" || exit
 
-LATESTVER=$(curl -sL 'https://api.github.com/repos/Afiniel/Yiimpoolv1/releases/latest' | jq -r '.tag_name')
+yiimpool_ui_init
 
-if [[ "${LATESTVER}" > "${VERSION}" && "${LATESTVER}" != "null" ]]; then
-    echo "New version available: ${LATESTVER}"
-    echo "Your version: ${VERSION}"
-    echo "Do you want to update? (y/n)"
-    read -r UPDATE
-    if [[ "${UPDATE}" == "y" || "${UPDATE}" == "Y" ]]; then
-        echo "Updating..."
-        cd "$HOME/Yiimpoolv1" || exit
-        git pull
-        echo "Update complete!"
+# Updates go through the YiimPool upgrade (checks out a release tag);
+# a plain "git pull" fails on the tag checkout the installer uses.
+LATESTVER=$(yiimpool_latest_release)
+if version_newer "${LATESTVER}" "${VERSION}"; then
+    if dialog --colors --backtitle "$YIIMPOOL_BACKTITLE" --title " Update available " \
+        --yesno "YiimPool \Zb${LATESTVER}\Zn is available (installed: ${VERSION}).\n\nUpgrade now? DaemonBuilder is updated as part of it." 9 64; then
+        clear
+        cd "$HOME/Yiimpoolv1/yiimp_upgrade" || exit 1
+        source upgrade.sh
         exit 0
     fi
 fi
 
-RESULT=$(dialog --stdout --title "DaemonBuilder $VERSION" --menu "Choose an option" 20 65 6 \
-    ' ' "═══════════  Daemon Builder ═══════════" \
-    1 "Build Coin Daemon From Source Code" \
-    2 "Update Coin Daemon From Source Code" \
-    ' ' "───────────────────────────────────────" \
+RESULT=$(dialog --stdout --colors --backtitle "$YIIMPOOL_BACKTITLE" --title " DaemonBuilder ${VERSION} " \
+    --cancel-label "Exit" --menu "Build coin daemons for your pool.\n\n\Zb\Z6Wallets\Zn  ${STORAGE_ROOT}/wallets" 14 70 3 \
+    1 "Build a new coin daemon" \
+    2 "Update an existing coin daemon" \
     3 "Exit DaemonBuilder")
 
 case "$RESULT" in
@@ -47,7 +45,7 @@ case "$RESULT" in
         cd "$STORAGE_ROOT/daemon_builder"
         source menu2.sh
         ;;
-    3)
+    *)
         clear
         echo -e "$CYAN ------------------------------------------------------------------------------- $NC"
         echo -e "$YELLOW You have chosen to exit the Daemon Builder.$NC"

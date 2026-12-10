@@ -57,37 +57,20 @@ sudo apt-get -q -q update
 sudo apt-get install -y dialog python3 python3-pip acl nano apt-transport-https git curl
 fi
 
-# Identify OS
-if [[ -f /etc/lsb-release ]]; then
-
-    UBUNTU_DESCRIPTION=$(lsb_release -rs)
-    if [[ "${UBUNTU_DESCRIPTION}" == "26.04" ]]; then
-        DISTRO=26
-    elif [[ "${UBUNTU_DESCRIPTION}" == "25.04" ]]; then
-        DISTRO=25
-    elif [[ "${UBUNTU_DESCRIPTION}" == "24.04" ]]; then
-        DISTRO=24
-    elif [[ "${UBUNTU_DESCRIPTION}" == "23.04" ]]; then
-        DISTRO=23
-    elif [[ "${UBUNTU_DESCRIPTION}" == "22.04" ]]; then
-        DISTRO=22
-    else
-        echo "This script only supports Ubuntu 22.04, 23.04, 24.04, 25.04, or 26.04. Debian 11/12/13 is also supported."
+# Identify OS (supported: Ubuntu 22.04/24.04/26.04 LTS, Debian 12/13)
+_os_id=$(. /etc/os-release && echo "${ID:-}")
+_os_ver=$(. /etc/os-release && echo "${VERSION_ID:-}")
+case "${_os_id}:${_os_ver}" in
+    ubuntu:22.04) DISTRO=22 ;;
+    ubuntu:24.04) DISTRO=24 ;;
+    ubuntu:26.04) DISTRO=26 ;;
+    debian:12)    DISTRO=12 ;;
+    debian:13)    DISTRO=13 ;;
+    *)
+        echo "This script supports Ubuntu 22.04, 24.04 or 26.04 LTS, or Debian 12 or 13 (found: ${_os_id} ${_os_ver})."
         exit 1
-    fi
-else
-    DEBIAN_DESCRIPTION=$(cat /etc/debian_version | cut -d. -f1)
-    if [[ "${DEBIAN_DESCRIPTION}" == "13" ]]; then
-        DISTRO=13
-    elif [[ "${DEBIAN_DESCRIPTION}" == "12" ]]; then
-        DISTRO=12
-    elif [[ "${DEBIAN_DESCRIPTION}" == "11" ]]; then
-        DISTRO=11
-    else
-        echo "This script only supports Ubuntu 22.04, 23.04, 24.04, 25.04, or 26.04. Debian 11/12/13 is also supported."
-        exit 1
-    fi
-fi
+        ;;
+esac
 
 # Set permissions
 sudo chmod g-w /etc /etc/default /usr

@@ -4,6 +4,53 @@ All notable changes to YiimPool are documented here.
 
 ---
 
+## [Unreleased] — yearly update
+
+### Bug Fixes
+
+- **Stratum did not compile against current yiimp** — Upstream stratum now builds with `-march=x86-64-v2` (GCC 11+), links libsodium and randomx, and has C code GCC 14+ rejects. The installer forced gcc-9 and skipped randomx/libsodium. New shared helpers in `install/functions.sh` (`install_stratum_build_deps`, `select_stratum_compiler`, `build_stratum`) build with the newest GCC ≥ 11 (with `-std=gnu17 -fpermissive` on GCC 14+), pre-build randomx, and log to `/var/log/yiimpool/stratum-build.log`. Used by `yiimp_single/stratum.sh`, `yiimp_single/remote_stratum.sh` and the stratum upgrade. The global `gcc` alternative is no longer changed, so DaemonBuilder builds are unaffected.
+- **MySQL client headers never installed** — `yiimp_single/stratum.sh` ran `apt-get -y libmysqlclient-dev` (no `install`). Replaced by `libmariadb-dev-compat` where `mysql_config` is missing.
+- **Database was ~20 migrations behind upstream** — `yiimp_single/db.sh` imported a hand-kept list ending at 2026-03-29. `apply_yiimp_migrations` now applies every `sql/*.sql` in date order and records it in a `yiimpool_migrations` table. New algos: ethash, etchash, firopow, evrprogpow, randomscash, homescrypt, nebhash, meraki; plus the queue table, USDT quote tables, block-effort fix and widened worker names.
+- **Upgrades never applied new SQL** — The stratum upgrade now applies new migrations on the database server. Pools installed before tracking are seeded with the files older installers imported, so nothing runs twice.
+- **Debian 13 used the Ubuntu NGINX repository** — `nginx_upgrade.sh` only treated Debian 11/12 as Debian. NGINX repo now uses HTTPS too.
+- **Remote stratum on Debian always failed** — It installed `php8.1-recode`, which does not exist for PHP 8.
+- **502 after install (issue #51)** — Unversioned `php-memcache`, `php-imagick` and `php-gettext` pulled in the newest PHP next to PHP 8.1. Only versioned `php${PHP_VERSION}-*` modules are installed now, and the NGINX FastCGI socket is set to the installed PHP version.
+- **Retired packages aborted installs** — Optional packages (`ntpdate`, `php-gettext`, `pollinate`, `libmysqlclient-dev`, …) go through `apt_install_available`, which skips ones the OS no longer ships with a warning.
+- **Hard-coded `/home/crypto-data` paths** in `stratum.sh`, `remote_stratum.sh`, `start.sh`, `server_cleanup.sh` and the upgrade functions now use `$STORAGE_ROOT`.
+- **DaemonBuilder could not find its Berkeley DB / OpenSSL builds** — `berkeley.sh` installed them in `$STORAGE_ROOT/berkeley` and `$STORAGE_ROOT/openssl`, but coin builds look in `$STORAGE_ROOT/daemon_builder/berkeley/{db4,db5,db5.3,db6.2}` and `$STORAGE_ROOT/daemon_builder/openssl`. They are now installed where DaemonBuilder looks, and existing installs get symlinks from the old locations.
+- **DaemonBuilder "could not find directory containing wallet files" (issue #42)** — Precompiled archives (zip especially) lose the executable bit. ELF binaries are now made executable before the wallet search, and the wallet directory is the folder of the first daemon binary.
+- **Berkeley DB failed on GCC 14+** (Debian 13, Ubuntu 26.04: "Unable to find a mutex implementation"). Built with `-std=gnu17 -fpermissive` there (`legacy_cflags`).
+- **Error messages were swallowed** — Scripts with an `ERR` trap redefined `print_error`, so every `print_error "message"` in them printed only "An error occurred in line …". The trap handler is now `on_install_error`.
+- **DaemonBuilder update check** ran `git pull` on the tagged checkout (always fails) and compared versions as text (`v2.10.0` < `v2.9.0`). It now offers the normal YiimPool upgrade, using a version-aware comparison (`version_newer`).
+- **Full upgrade could move to an older release** if the "latest" GitHub release was older than the installed tag; it now only moves forward.
+- `ver.sh` reported v2.7.5 while the release was v2.7.6.
+- `install/functions.sh` failed when sourced before `/etc/yiimpoolversion.conf` existed.
+- ShellCheck errors: unquoted `$@` in `hide_output`, misplaced shebang in `ubuntu/blocknotify.sh`, missing shebang in `upgrade_warning.sh`.
+
+### Changes
+
+- **Supported OS** — Ubuntu 22.04 / 24.04 / 26.04 LTS and Debian 12 / 13. Ubuntu 23.04, 25.04 and Debian 11 are end-of-life and now refused at pre-flight. OS detection uses `/etc/os-release` through one `detect_distro` helper; `is_ubuntu` / `is_debian` replace the version lists repeated across scripts.
+- **MariaDB repo line** is generated from the OS codename (`mariadb_repo_line`); 23.04 had pointed at the 23.10 codename.
+- **PHP repository** — One `add_php_repository` helper (packages.sury.org) for Ubuntu and Debian; the PHP version is the `PHP_VERSION` variable (default 8.1).
+- **DaemonBuilder downloads** — Berkeley DB 4.8/5.1/5.3/6.2/18.1 come from download.oracle.com over HTTPS with SHA-256 checks (`fetch_verified`, `build_bdb`); OpenSSL no longer uses `--no-check-certificate` and installs with `install_sw`. Steps already done are skipped on re-run.
+- **DaemonBuilder packages** — Qt/GUI and documentation packages removed (coins are built `--without-gui`); `libreadline6-dev` → `libreadline-dev`; retired packages are skipped instead of aborting.
+- `daemon_builder/conf/daemonbuilder.sh` uses `$STORAGE_ROOT` instead of `/home/crypto-data`.
+- **Safer scripts** — 45 bare `cd` calls in the install scripts now stop the install if the directory is missing, instead of running the following `sudo make`/`cp`/`rm` in the wrong place.
+- **Removed dead files** — `nginx_domain_nossl.sh` (duplicate of `nginx_domain_nonssl.sh`) and the unused NGINX templates `site.conf`, `site_self_ssl.conf`, `ssl_nginx_default.conf`, `web_default.conf`.
+- **Removed** the unused copy of `upgrade_stratum()` from `install/functions.sh` (the upgrade uses `yiimp_upgrade/utils/functions.sh`).
+
+### New
+
+- **MOTD redesign (Ubuntu and Debian)** — One self-contained MOTD for both: banner with version, OS and host; system panel with memory/disk bars; pool panel with nginx, PHP-FPM, memcached, MariaDB, stratum port count and the main/loop2/blocks/debug screens; pending updates and reboot; command reference. No longer needs `landscape-common`, `update-notifier-common` or `update-motd`, which Debian does not ship (the MOTD step aborted Debian installs). Screen status checks the real screen session instead of any process containing "main". `motd` no longer writes `/etc/motd`, which made pam_motd print the page twice.
+- **Menus redesign** — Dark dialog theme (`install/dialogrc` → `/etc/yiimpool/dialogrc`) and a top bar with version, OS and host on every menu. The main menu shows whether the pool is installed and whether a newer release exists, and opens DaemonBuilder and the health check directly; the blocking "update? (y/n)" prompt before it is gone. Selectable blank separator rows removed; "Manage and upgrade" has a Back button.
+- **Install progress** — Each install stage shows "Step n of N" with a progress bar and elapsed time (`install_stage`), and is logged to `installer.log`.
+- **Wiki** — Full documentation in `docs/wiki/` (requirements, installation, after install, management, DaemonBuilder, stratum and algorithms, upgrading, multi-server, troubleshooting, contributing), published to the GitHub wiki by `.github/workflows/wiki.yml`.
+- **Usage counters** — `.github/workflows/traffic-stats.yml` stores daily GitHub traffic on a `stats` branch and the README shows all-time installer runs, unique installers, views and unique visitors.
+- **README** — New badges (release, CI, stars, usage, sponsor), a Sponsor section linking to GitHub Sponsors, wiki links, updated OS table, What's New and menu paths.
+- **CI** (`.github/workflows/ci.yml`) — ShellCheck, plus a stratum build, full migration run and Berkeley DB 4.8 build on Ubuntu 22.04/24.04/26.04 and Debian 12/13, on every PR and weekly against the latest yiimp (`tests/build_stratum_test.sh`).
+
+---
+
 ## [v2.7.1] — 2026-03-14
 
 ### Bug Fixes
