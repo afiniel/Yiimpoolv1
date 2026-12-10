@@ -6,7 +6,7 @@ Log in as a user with `sudo` (or root on a fresh VPS) and run:
 curl https://raw.githubusercontent.com/afiniel/Yiimpoolv1/master/install.sh | bash
 ```
 
-The script installs git, clones the installer at the current release tag into `~/Yiimpoolv1` and opens the setup wizard. To install a specific release: `curl ... | TAG=v2.7.6 bash`.
+The script installs git, clones the installer at the current release tag into `~/Yiimpoolv1` and opens the setup wizard. To install a specific release: `curl ... | TAG=v2.8.0 bash`.
 
 ## What the wizard asks
 
