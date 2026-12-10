@@ -1,0 +1,45 @@
+name: Usage stats
+
+# Keeps all-time installer-run (git clone) and view totals for the README
+# badges. GitHub only retains 14 days of traffic, so this runs daily and
+# stores the history on the "stats" branch.
+#
+# Setup (once): add a repository secret REPO_TOKEN holding a classic
+# personal access token with the "repo" scope (traffic data is only
+# readable with push access). The Wiki workflow uses the same secret.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: main
+      - name: Check out stats branch
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}" stats >/dev/null; then
+            git clone --depth 1 --branch stats "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" stats
+          else
+            mkdir stats && cd stats && git init -q -b stats \
+              && git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}"
+          fi
+      - name: Update totals
+        env:
+          GH_TOKEN: ${{ secrets.REPO_TOKEN }}
+        run: python3 main/.github/scripts/traffic_stats.py "$GITHUB_REPOSITORY" stats
+      - name: Commit
+        working-directory: stats
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -q -m "Update usage stats $(date -u +%F)"
+          git push -q origin stats

@@ -1,12 +1,27 @@
 # YiimPool — YiiMP Mining Pool Installer
 
 <p align="center">
-  <a href="https://discord.gg/vV3JvN5JFm">
-    <img alt="Discord" src="https://img.shields.io/discord/904564600354254898?label=Discord">
-  </a>
+  <a href="https://github.com/afiniel/Yiimpoolv1/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/afiniel/Yiimpoolv1"></a>
+  <a href="https://github.com/afiniel/Yiimpoolv1/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/afiniel/Yiimpoolv1/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://discord.gg/vV3JvN5JFm"><img alt="Discord" src="https://img.shields.io/discord/904564600354254898?label=Discord"></a>
   <img alt="GitHub issues" src="https://img.shields.io/github/issues/afiniel/Yiimpoolv1">
-  <img alt="GitHub release (latest by date)" src="https://img.shields.io/github/v/release/afiniel/Yiimpoolv1">
+  <img alt="Stars" src="https://img.shields.io/github/stars/afiniel/Yiimpoolv1">
 </p>
+
+<p align="center">
+  <img alt="Installer runs" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/afiniel/Yiimpoolv1/stats/installs.json">
+  <img alt="Unique installers" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/afiniel/Yiimpoolv1/stats/installers.json">
+  <img alt="Repo views" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/afiniel/Yiimpoolv1/stats/views.json">
+  <img alt="Unique visitors" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/afiniel/Yiimpoolv1/stats/visitors.json">
+</p>
+
+<p align="center">
+  <a href="https://github.com/afiniel/Yiimpoolv1/wiki"><b>Wiki</b></a> ·
+  <a href="CHANGELOG.md"><b>Changelog</b></a> ·
+  <a href="https://discord.gg/vV3JvN5JFm"><b>Discord</b></a>
+</p>
+
+> Usage numbers are all-time totals of installer runs (git clones) and repository views, collected daily from GitHub traffic by the [Usage stats](.github/workflows/traffic-stats.yml) workflow.
 
 ## Overview
 
@@ -107,7 +122,7 @@ The interactive installer will guide you through:
 After your primary pool is running, you can add additional stratum servers from the main menu:
 
 ```
-YiimPool Options → Add New Stratum Server
+yiimpool → Manage and upgrade → Add a new stratum server
 ```
 
 The installer will:
@@ -144,9 +159,12 @@ yiimpool
 ```
 
 From this menu you can:
-- Run or re-run the full installer
-- Access **Manage & Upgrade Options** (upgrade YiiMP, add a stratum server, run database tools)
-- Launch the DaemonBuilder
+- Install (or reinstall) the pool
+- Open **Manage and upgrade** (upgrade YiimPool or stratum, add a stratum server, restore a backup, database tools)
+- Launch DaemonBuilder
+- Run the system health check
+
+The menu also shows whether a newer YiimPool release is available.
 
 > This command is installed to `/usr/bin/yiimpool` during setup and works regardless of your current working directory.
 
@@ -182,7 +200,7 @@ bash ~/Yiimpoolv1/yiimp_upgrade/health_check.sh
 Or from the management menu:
 
 ```
-yiimpool → option 5 → System Health Check
+yiimpool → System health check
 ```
 
 The health check covers:
@@ -211,7 +229,8 @@ daemonbuilder
 
 Features:
 - Automated build dependency handling
-- GCC version management for compatibility
+- Builds against bundled Berkeley DB 4.8 / 5.1 / 5.3 / 6.2 / 18 and OpenSSL 1.0.2 (installed in `$STORAGE_ROOT/daemon_builder`), downloaded over HTTPS with checksum checks
+- Precompiled wallet archives (`.zip`, `.tar.gz`, `.7z`) are detected even when they lose the executable bit
 - Support for multiple compile options and configurations
 - Custom port configuration per coin via `addport`
 - **Coin daemon autostart on reboot** — after a successful build, the daemon is automatically registered in crontab as:
@@ -253,27 +272,17 @@ A drop-in file `/etc/ssh/sshd_config.d/10-yiimpool.conf` is written so the main 
 
 ---
 
-## What's New in v2.7.1
+## What's New (yearly update)
 
-### Bug Fixes
+- **A fresh install ends with a working pool again** on every supported release: stratum builds with current yiimp (GCC 11+, randomx, libsodium) and the database gets every upstream migration.
+- **61 algorithms out of the box**, including ethash, etchash, firopow, evrprogpow, randomscash, homescrypt, nebhash and meraki. Stratum upgrades now add new algos to existing pools automatically.
+- **Supported OS:** Ubuntu 22.04 / 24.04 / 26.04 LTS and Debian 12 / 13, each built and tested by CI.
+- **DaemonBuilder:** Berkeley DB and OpenSSL are installed where coin builds look for them, verified downloads, GCC 14+ support, and precompiled wallet archives are detected again.
+- **New MOTD** for Ubuntu and Debian with live pool status.
 
-- **Stratum upgrade — wrong GCC version** — `upgrade_stratum()` was setting GCC to version 9 before compiling. Changed to GCC 10 and G++ 10 to match the version required by the current yiimp stratum source.
-- **Stratum upgrade — wrong build order** — secp256k1 was being compiled before algos/sha3/iniparser. Corrected to: `algos` → `sha3` → `iniparser` → `secp256k1` → `make buildonly`, matching the order required by the updated yiimp stratum Makefile.
-- **Stratum upgrade — wrong final make target** — The final stratum build used `make -j$(nproc+1)` instead of `make buildonly`. Fixed to use `make buildonly` as required by the updated stratum source.
-- **`update_stratum_conf.sh` — `log_message` not found** — When called via `bash` subshell from the upgrade flow, `log_message` was not in scope because it is defined in `upgrade/utils/functions.sh` (not `/etc/functions.sh`). Fixed by defining `log_message` locally inside the script so it is fully self-contained.
+Full details are in the [CHANGELOG](CHANGELOG.md).
 
-### New Features
-
-- **`yiimp_upgrade/utils/update_stratum_conf.sh`** — New standalone script that applies all pool credentials to every `*.conf` file in the live stratum config directory. Uses the exact same six `sed` substitutions as `yiimp_single/stratum.sh` (blocknotify password, stratum URL, DB host, DB name, DB username, DB password) with full WireGuard-aware host selection. Called automatically by `upgrade_stratum()` after every config restore, and can be run independently at any time:
-  ```bash
-  bash ~/Yiimpoolv1/yiimp_upgrade/utils/update_stratum_conf.sh
-  ```
-
-### Improvements
-
-- **Stratum upgrade — algos/sha3/iniparser parallelism removed** — `-j$(nproc+1)` flags removed from the `make -C algos`, `make -C sha3`, and `make -C iniparser` steps to match the plain serial build required by the updated stratum source.
-- **Stratum upgrade — G++ now explicitly set** — `update-alternatives --set g++` is now called alongside `gcc` at both the start and end of the upgrade, ensuring the compiler pair is always consistent.
-
+---
 
 ## Credits
 
