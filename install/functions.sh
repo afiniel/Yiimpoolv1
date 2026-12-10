@@ -761,29 +761,75 @@ apply_yiimp_migrations() {
 	return 0
 }
 
-display_version_info() {
-    print_status "Installed YiimPool installer version: $VERSION"
-    print_info "Checking GitHub for a newer release tag"
+#########################################################
+# Install progress: "Step 3 of 10" banner with a bar and elapsed time
+#########################################################
 
-    cd $HOME/Yiimpoolv1
-    sudo git fetch --tags
-    LATEST_TAG=$(sudo git describe --tags `sudo git rev-list --tags --max-count=1`)
-    
-    if [ "$VERSION" != "$LATEST_TAG" ]; then
-        print_warning "New version available: $LATEST_TAG"
-        print_status "Update the installer from Git? (y/n)"
-        read -r update_choice
-        
-        if [[ "$update_choice" =~ ^[Yy]$ ]]; then
-            cd $HOME/Yiimpoolv1/yiimp_upgrade
-            source upgrade.sh --full
-        else
-            print_info "Update skipped"
-        fi
-    else
-        print_success "You are on the latest tagged version"
-    fi
-    echo
+_repeat_char() { local i out=""; for ((i = 0; i < $2; i++)); do out+="$1"; done; printf '%s' "$out"; }
+
+# install_stage <n> <total> <title>
+install_stage() {
+	local n="$1" total="$2" title="$3" width=24 fill elapsed
+	[ -z "${YIIMPOOL_INSTALL_START:-}" ] && YIIMPOOL_INSTALL_START=$(date +%s) && export YIIMPOOL_INSTALL_START
+	elapsed=$(( $(date +%s) - YIIMPOOL_INSTALL_START ))
+	fill=$(( n * width / total ))
+	printf '\n\033[1;36m  Step %d of %d\033[0m  \033[0;36m%s\033[2m%s\033[0m  \033[2m%02d:%02d elapsed\033[0m\n' \
+		"$n" "$total" "$(_repeat_char █ "$fill")" "$(_repeat_char ░ $(( width - fill )))" \
+		$(( elapsed / 60 )) $(( elapsed % 60 ))
+	print_header "$title"
+	if [ -n "${STORAGE_ROOT:-}" ] && [ -w "$STORAGE_ROOT/yiimp/yiimp_setup/log" ] 2>/dev/null; then
+		echo "$(date '+%F %T') step ${n}/${total}: ${title}" >> "$STORAGE_ROOT/yiimp/yiimp_setup/log/installer.log"
+	fi
+}
+
+#########################################################
+# Menus (dialog) look and update status
+#########################################################
+
+# Dark dialog theme and a top bar with version, OS and host for every menu.
+yiimpool_ui_init() {
+	local os ver
+	if [ -r /etc/yiimpool/dialogrc ]; then
+		export DIALOGRC=/etc/yiimpool/dialogrc
+	elif [ -r "$HOME/Yiimpoolv1/install/dialogrc" ]; then
+		export DIALOGRC="$HOME/Yiimpoolv1/install/dialogrc"
+	fi
+	export NCURSES_NO_UTF8_ACS=1
+	os=$(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-Linux}")
+	ver="${VERSION:-}"
+	YIIMPOOL_BACKTITLE="YiimPool ${ver}  ·  ${os}  ·  $(hostname -f 2>/dev/null || hostname)"
+	export YIIMPOOL_BACKTITLE
+}
+
+# Prints the newest published YiimPool release tag (empty if GitHub is unreachable).
+# Cached for an hour so menus open instantly.
+yiimpool_latest_release() {
+	local cache="/tmp/.yiimpool-latest-release"
+	if [ -f "$cache" ] && [ -n "$(find "$cache" -mmin -60 2>/dev/null)" ]; then
+		cat "$cache"
+		return
+	fi
+	curl -fsS --max-time 4 https://api.github.com/repos/afiniel/Yiimpoolv1/releases/latest 2>/dev/null \
+		| sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1 | tee "$cache" 2>/dev/null
+}
+
+# True when tag $1 is newer than tag $2 (version-aware: v2.10.0 > v2.9.9).
+version_newer() {
+	[ -n "$1" ] && [ -n "$2" ] && [ "$1" != "$2" ] && \
+		[ "$(printf '%s\n%s\n' "${1#v}" "${2#v}" | sort -V | tail -n1)" = "${1#v}" ]
+}
+
+# One line for menus: "update available" or "up to date" (dialog --colors markup).
+yiimpool_update_line() {
+	local latest
+	latest=$(yiimpool_latest_release)
+	if version_newer "$latest" "${VERSION:-}"; then
+		echo "\\Z3●\\Zn Update available: \\Zb${latest}\\Zn (Manage and upgrade → Upgrade YiimPool)"
+	elif [ -n "$latest" ]; then
+		echo "\\Z2●\\Zn YiimPool is up to date"
+	else
+		echo "\\Z7●\\Zn Could not check for updates"
+	fi
 }
 
 BOLD='\033[1m'

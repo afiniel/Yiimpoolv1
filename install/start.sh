@@ -48,6 +48,8 @@ if [[ "$FIRST_TIME_SETUP" == "1" ]]; then
     # Copy functions to /etc
     sudo cp -r functions.sh /etc/
     sudo cp -r editconf.py /usr/bin
+    sudo mkdir -p /etc/yiimpool
+    sudo cp -f dialogrc /etc/yiimpool/dialogrc
     sudo chmod +x /usr/bin/editconf.py
     print_success "functions.sh and editconf.py installed"
 
@@ -121,6 +123,8 @@ else
     print_status "Refreshing /etc/functions.sh from the repository copy"
     # Always refresh /etc/functions.sh so it stays in sync with the repo
     sudo cp -f "$HOME/Yiimpoolv1/install/functions.sh" /etc/functions.sh
+    sudo mkdir -p /etc/yiimpool
+    sudo cp -f "$HOME/Yiimpoolv1/install/dialogrc" /etc/yiimpool/dialogrc
     source /etc/functions.sh
     source /etc/yiimpool.conf
     print_success "Functions and yiimpool.conf loaded"

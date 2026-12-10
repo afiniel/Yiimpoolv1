@@ -21,6 +21,8 @@ All notable changes to YiimPool are documented here.
 - **DaemonBuilder "could not find directory containing wallet files" (issue #42)** — Precompiled archives (zip especially) lose the executable bit. ELF binaries are now made executable before the wallet search, and the wallet directory is the folder of the first daemon binary.
 - **Berkeley DB failed on GCC 14+** (Debian 13, Ubuntu 26.04: "Unable to find a mutex implementation"). Built with `-std=gnu17 -fpermissive` there (`legacy_cflags`).
 - **Error messages were swallowed** — Scripts with an `ERR` trap redefined `print_error`, so every `print_error "message"` in them printed only "An error occurred in line …". The trap handler is now `on_install_error`.
+- **DaemonBuilder update check** ran `git pull` on the tagged checkout (always fails) and compared versions as text (`v2.10.0` < `v2.9.0`). It now offers the normal YiimPool upgrade, using a version-aware comparison (`version_newer`).
+- **Full upgrade could move to an older release** if the "latest" GitHub release was older than the installed tag; it now only moves forward.
 - `ver.sh` reported v2.7.5 while the release was v2.7.6.
 - `install/functions.sh` failed when sourced before `/etc/yiimpoolversion.conf` existed.
 - ShellCheck errors: unquoted `$@` in `hide_output`, misplaced shebang in `ubuntu/blocknotify.sh`, missing shebang in `upgrade_warning.sh`.
@@ -38,6 +40,8 @@ All notable changes to YiimPool are documented here.
 ### New
 
 - **MOTD redesign (Ubuntu and Debian)** — One self-contained MOTD for both: banner with version, OS and host; system panel with memory/disk bars; pool panel with nginx, PHP-FPM, memcached, MariaDB, stratum port count and the main/loop2/blocks/debug screens; pending updates and reboot; command reference. No longer needs `landscape-common`, `update-notifier-common` or `update-motd`, which Debian does not ship (the MOTD step aborted Debian installs). Screen status checks the real screen session instead of any process containing "main". `motd` no longer writes `/etc/motd`, which made pam_motd print the page twice.
+- **Menus redesign** — Dark dialog theme (`install/dialogrc` → `/etc/yiimpool/dialogrc`) and a top bar with version, OS and host on every menu. The main menu shows whether the pool is installed and whether a newer release exists, and opens DaemonBuilder and the health check directly; the blocking "update? (y/n)" prompt before it is gone. Selectable blank separator rows removed; "Manage and upgrade" has a Back button.
+- **Install progress** — Each install stage shows "Step n of N" with a progress bar and elapsed time (`install_stage`), and is logged to `installer.log`.
 - **CI** (`.github/workflows/ci.yml`) — ShellCheck, plus a stratum build, full migration run and Berkeley DB 4.8 build on Ubuntu 22.04/24.04/26.04 and Debian 12/13, on every PR and weekly against the latest yiimp (`tests/build_stratum_test.sh`).
 
 ---

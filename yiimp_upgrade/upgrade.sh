@@ -45,7 +45,7 @@ main() {
                 exit 1
             }
 
-            if [ "$LATEST_TAG" = "$VERSION" ]; then
+            if [ "$LATEST_TAG" = "$VERSION" ] || ! version_newer "$LATEST_TAG" "$VERSION"; then
                 log_message "$GREEN" "YiimPool is already up to date ($VERSION). No upgrade needed."
                 exit 0
             fi
